@@ -1,8 +1,8 @@
 {
-  "basedOn": "2026-11-22T14:23:15.967028Z",
+  "basedOn": "2026-11-22T16:49:26.196815Z",
   "content": {
     "site": {
-      "updated": "23 Kasım 2026",
+      "updated": "2 Aralık 2026",
       "now": [
         {
           "project": "flozaxx-web",
@@ -14,6 +14,11 @@
         }
       ],
       "updates": [
+        {
+          "date": "2 Ara 2026",
+          "project": "noty",
+          "text": "Noty 1.17.8: tablo formülleri, profil fotoğrafı, paylaşılanlarda arama."
+        },
         {
           "date": "23 Kas 2026",
           "project": "noty",
@@ -131,7 +136,7 @@
           "Firebase",
           "Riverpod"
         ],
-        "version": "1.17.7",
+        "version": "1.17.8",
         "started": "Ekim 2026",
         "summary": "Notlarımı ve şifrelerimi tek yerde, güvenle tutmak için yaptım. Başlıklar dahil her şey cihazda, hesaba özel bir anahtarla şifrelenir; sunucuya yalnızca şifreli veri gider. Anahtarın sunucuda kopyası yoktur.",
         "features": [
@@ -155,6 +160,19 @@
           "platform": "Android"
         },
         "changelog": [
+          {
+            "version": "1.17.8",
+            "date": "2 Aralık 2026",
+            "title": "Tablo formülleri, profil fotoğrafı, paylaşılanlarda arama",
+            "items": [
+              "Tablo hücrelerinde formül: = ile başlayan hücre hesaplanır; hücreler Excel gibi adlandırılır: =B2*12, =topla(B2:B9), =ortalama(C2:C5). Odaktayken formül, değilken sonuç görünür.",
+              "Tabloya toplam satırı eklenebilir; satırlar bir sütuna göre sıralanır.",
+              "Excel ya da Google Sheets'ten kopyalanan hücreler tabloya yapıştırılınca hücrelere dağılır, tablo gerekirse büyür.",
+              "Profil fotoğrafı: Ayarlar'daki hesap kartında fotoğrafa dokunup eklenir. Notlarını paylaştığın kişilerin listelerinde görünür.",
+              "Paylaşılan notlar ekranında her notun kimlerle paylaşıldığı profil fotoğraflarıyla görünür.",
+              "Benimle paylaşılan notlar artık Notlar aramasında ve Ctrl+K'da başlık ve içerikleriyle çıkar."
+            ]
+          },
           {
             "version": "1.17.7",
             "date": "23 Kasım 2026",
