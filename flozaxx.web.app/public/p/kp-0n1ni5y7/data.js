@@ -47,12 +47,12 @@ window.KP_SEED = (() => {
 
   // accuracy: [3, 2, 1] seviyelerinde doğru oranı; mix: [3, 2, 1, 0] dağılımı
   const students = [
-    { id: "s1", name: "Ayşe Demir", grade: "12. sınıf", goal: "YKS · Sayısal", track: "yks", accuracy: [0.93, 0.62, 0.3], mix: [0.56, 0.24, 0.12, 0.08] },
+    { id: "s1", name: "Ayşe Demir", grade: "12. sınıf", goal: "YKS sayısal", track: "yks", accuracy: [0.93, 0.62, 0.3], mix: [0.56, 0.24, 0.12, 0.08] },
     { id: "s2", name: "Can Öztürk", grade: "8. sınıf", goal: "LGS", track: "lgs", accuracy: [0.74, 0.55, 0.28], mix: [0.68, 0.18, 0.1, 0.04] },
-    { id: "s3", name: "Zeynep Kaya", grade: "11. sınıf", goal: "YKS · Eşit ağırlık", track: "yks", accuracy: [0.96, 0.7, 0.35], mix: [0.42, 0.3, 0.16, 0.12] },
+    { id: "s3", name: "Zeynep Kaya", grade: "11. sınıf", goal: "YKS eşit ağırlık", track: "yks", accuracy: [0.96, 0.7, 0.35], mix: [0.42, 0.3, 0.16, 0.12] },
   ];
 
-  const coach = { id: "c1", name: "Murat Yılmaz", title: "Matematik öğretmeni · Koç" };
+  const coach = { id: "c1", name: "Murat Yılmaz", title: "Matematik öğretmeni" };
 
   const splitCounts = (total, student) => {
     const [m3, m2, m1] = student.mix;
@@ -65,6 +65,23 @@ window.KP_SEED = (() => {
       return { d, y: n - d };
     };
     return { 3: level(n3, student.accuracy[0]), 2: level(n2, student.accuracy[1]), 1: level(n1, student.accuracy[2]), 0: n0 };
+  };
+
+  // Deneme dağılımı ders sonuçlarının doğru, yanlış ve boş toplamlarına eşit kalır.
+  const splitExam = (results, student) => {
+    const sum = (key) => results.reduce((total, r) => total + r[key], 0);
+    const d = sum("d");
+    const y = sum("y");
+    const guessedRight = Math.round(d * 0.05);
+    const unsureRight = Math.round(d * 0.2);
+    const sureWrong = Math.round(y * (student.accuracy[0] < 0.8 ? 0.5 : 0.15));
+    const unsureWrong = Math.round((y - sureWrong) * 0.6);
+    return {
+      3: { d: d - guessedRight - unsureRight, y: sureWrong },
+      2: { d: unsureRight, y: unsureWrong },
+      1: { d: guessedRight, y: y - sureWrong - unsureWrong },
+      0: sum("b"),
+    };
   };
 
   const build = (now) => {
@@ -133,7 +150,6 @@ window.KP_SEED = (() => {
           const d = Math.round((total - blank) * (0.62 + rand() * 0.25 + n * 0.04));
           return { subject, d, y: total - blank - d, b: blank };
         });
-        const answered = results.reduce((s, r) => s + r.d + r.y, 0);
         exams.push({
           id: `e-${student.id}-${n}`,
           studentId: student.id,
@@ -141,15 +157,17 @@ window.KP_SEED = (() => {
           kind,
           date: iso(addDays(now, daysAgo)),
           results,
-          counts: splitCounts(answered + results.reduce((s, r) => s + r.b, 0), student),
+          counts: splitExam(results, student),
         });
       });
-      exams.push({ id: `e-${student.id}-next`, studentId: student.id, name: `${kind} Deneme 3`, kind, date: iso(addDays(now, 5)), results: null, counts: null });
+      [-1, 6].forEach((days, n) => {
+        exams.push({ id: `e-${student.id}-${n + 2}`, studentId: student.id, name: `${kind} Deneme ${n + 3}`, kind, date: iso(addDays(now, days)), results: null, counts: null });
+      });
     });
 
     const minutesAgo = (m) => Date.now() - m * 60000;
     const messages = [
-      { id: "m1", studentId: "s1", from: "c1", text: "Merhaba Ayşe, bu haftanın programını yayınladım. Türevde 3 verip yanlış yaptığın sorulara birlikte bakalım.", at: minutesAgo(60 * 26) },
+      { id: "m1", studentId: "s1", from: "c1", text: "Merhaba Ayşe, bu haftanın programını yayınladım. Emin olup yanlış yaptığın sorulara birlikte bakalım.", at: minutesAgo(60 * 26) },
       { id: "m2", studentId: "s1", from: "s1", text: "Tamam hocam. Perşembe akşamı uygun musunuz?", at: minutesAgo(60 * 25) },
       { id: "m3", studentId: "s1", from: "c1", text: "Perşembe 19.00 olur. Yanlışlarını not et, getir.", at: minutesAgo(60 * 24) },
       { id: "m4", studentId: "s2", from: "s2", text: "Hocam fen denemesinde süre yetmedi.", at: minutesAgo(180) },
@@ -157,7 +175,7 @@ window.KP_SEED = (() => {
     ];
 
     return {
-      version: 1,
+      version: 2,
       createdWeek: iso(thisMonday),
       coach,
       students: students.map(({ id, name, grade, goal, track }) => ({ id, name, grade, goal, track })),

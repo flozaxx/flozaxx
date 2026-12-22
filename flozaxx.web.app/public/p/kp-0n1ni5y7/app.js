@@ -6,944 +6,662 @@
   const NAV_KEY = "kp-demo-nav";
   const { iso, mondayOf, addDays } = window.KP_SEED;
 
-  const svg = (body, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const ICONS = {
-    calendar: svg('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
-    chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
-    exam: svg('<path d="M7 3h10v18H7z"/><path d="M10 8h4M10 12h4M10 16h2"/>'),
+    program: svg('<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    results: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
+    exams: svg('<path d="M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3"/>'),
     chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
-    users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14c2.2.6 3.5 2.8 3.5 6"/>'),
-    edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
-    user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'),
-    menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 2),
-    close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 2),
-    left: svg('<path d="M15 5l-7 7 7 7"/>', 2),
-    right: svg('<path d="M9 5l7 7-7 7"/>', 2),
-    plus: svg('<path d="M12 5v14M5 12h14"/>', 2),
-    send: svg('<path d="M4 12l16-8-6 16-2.5-6.5z"/>'),
-    logout: svg('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>'),
-    info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 2),
-    empty: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14h4l1.5 2h5L16 14h4"/>'),
-    copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'),
-    reset: svg('<path d="M4 4v6h6"/><path d="M20 12a8 8 0 10-2.3 5.7M4 10a8 8 0 011.2-2"/>'),
+    students: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14c2.2.6 3.5 2.8 3.5 6"/>'),
+    menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+    left: svg('<path d="M15 5l-7 7 7 7"/>'),
+    right: svg('<path d="M9 5l7 7-7 7"/>'),
+    done: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg>',
+    partial: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 8h10"/></svg>',
+    skipped: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
   };
 
   const LEVELS = [
-    { n: 3, name: "Eminim", hint: "Cevaptan tamamen eminim" },
-    { n: 2, name: "Şüpheliyim", hint: "İki şık arasında kaldım, biraz şüphe var" },
-    { n: 1, name: "Salladım", hint: "Aklıma bir şey gelmedi, tahminle işaretledim" },
-    { n: 0, name: "Boş", hint: "Boş bıraktım" },
+    [3, "Eminim", ""],
+    [2, "Şüpheliyim", "iki şık arasında kaldım"],
+    [1, "Salladım", ""],
+    [0, "Boş", ""],
   ];
-
   const KINDS = { soru: "Soru çözümü", konu: "Konu çalışması", tekrar: "Tekrar", deneme: "Deneme" };
-  const STATUS = {
-    done: { label: "Tamamlandı", cls: "chip-ok" },
-    partial: { label: "Yarım", cls: "chip-warn" },
-    skipped: { label: "Yapılmadı", cls: "chip-danger" },
-  };
+  const STATUS = { done: "Yaptım", partial: "Yarım kaldı", skipped: "Yapmadım" };
   const DAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
   const DAY_LONG = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
-  const SUBJ_COLORS = ["#1f3a5f", "#2d6a46", "#7a4b23", "#5a4280", "#7c3043", "#2c6280", "#5f6b2d", "#4f5b6b"];
+  const EXAM_SUBJECTS = {
+    TYT: ["Türkçe", "Sosyal", "Matematik", "Fen"],
+    AYT: ["Matematik", "Fizik", "Kimya", "Biyoloji", "Edebiyat", "Tarih", "Coğrafya"],
+    LGS: ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"],
+  };
 
   const NAV = {
     student: [
-      { id: "program", label: "Ders Programım", short: "Program", icon: "calendar" },
-      { id: "sonuclar", label: "Sonuçlarım", short: "Sonuçlar", icon: "chart" },
-      { id: "sinavlar", label: "Sınavlarım", short: "Sınavlar", icon: "exam" },
-      { id: "sohbet", label: "Koçumla Sohbet", short: "Sohbet", icon: "chat" },
+      ["program", "Ders Programım", "Program"],
+      ["results", "Sonuçlarım", "Sonuçlar"],
+      ["exams", "Sınavlarım", "Sınavlar"],
+      ["chat", "Koçumla Sohbet", "Sohbet"],
     ],
     coach: [
-      { id: "ogrenciler", label: "Öğrencilerim", short: "Öğrenciler", icon: "users" },
-      { id: "programlar", label: "Ders Programları", short: "Programlar", icon: "edit" },
-      { id: "sonuclar", label: "Sonuçlar", short: "Sonuçlar", icon: "chart" },
-      { id: "sinavlar", label: "Sınavlar", short: "Sınavlar", icon: "exam" },
-      { id: "sohbet", label: "Sohbet", short: "Sohbet", icon: "chat" },
+      ["students", "Öğrencilerim", "Öğrenciler"],
+      ["program", "Ders Programları", "Program"],
+      ["results", "Sonuçlar", "Sonuçlar"],
+      ["exams", "Sınavlar", "Sınavlar"],
+      ["chat", "Sohbet", "Sohbet"],
     ],
   };
 
   // ---------- Durum ----------
 
-  const loadJson = (store, key) => {
+  const read = (store, key) => {
     try { return JSON.parse(store.getItem(key)); } catch { return null; }
   };
-  const saveDb = () => localStorage.setItem(DB_KEY, JSON.stringify(db));
-  const freshDb = () => window.KP_SEED.build(new Date());
+  const save = () => localStorage.setItem(DB_KEY, JSON.stringify(db));
 
-  let db = loadJson(localStorage, DB_KEY);
-  if (!db || db.version !== 1) { db = freshDb(); saveDb(); }
-
-  let session = loadJson(sessionStorage, SESSION_KEY) || loadJson(localStorage, SESSION_KEY);
+  const parseIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const todayIso = () => iso(new Date());
   const todayIdx = () => (new Date().getDay() + 6) % 7;
+  const weekIso = (offset) => iso(addDays(mondayOf(new Date()), offset * 7));
+
+  // Demo sonraki haftalarda açılınca boş görünmesin diye tarihler bugünkü haftaya taşınır.
+  const moveToThisWeek = (data) => {
+    const days = Math.round((parseIso(weekIso(0)) - parseIso(data.createdWeek)) / 864e5);
+    if (!days) return data;
+    data.plans.forEach((p) => { p.weekStart = iso(addDays(parseIso(p.weekStart), days)); });
+    data.exams.forEach((e) => { e.date = iso(addDays(parseIso(e.date), days)); });
+    data.createdWeek = weekIso(0);
+    return data;
+  };
+
+  let db = read(localStorage, DB_KEY);
+  db = db && db.version === 2 ? moveToThisWeek(db) : window.KP_SEED.build(new Date());
+  save();
+
+  let session = read(sessionStorage, SESSION_KEY) || read(localStorage, SESSION_KEY);
+  if (session && session.role !== "coach" && !db.students.some((s) => s.id === session.userId)) session = null;
 
   const ui = {
     nav: localStorage.getItem(NAV_KEY) === "drawer" ? "drawer" : "tabs",
     loginRole: "student",
-    weekOffset: 0,
+    week: 0,
     day: todayIdx(),
     studentId: db.students[0].id,
-    resultsRange: "4w",
-    resultsSubject: "",
-    resultsStudent: "all",
-    chatWith: null,
-    examFilter: "all",
+    range: "4",
+    subject: "",
+    examStudent: "",
+    talkWith: null,
   };
 
-  // ---------- Yardımcılar ----------
+  // ---------- Hesaplar ----------
 
-  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const $ = (sel, root = document) => root.querySelector(sel);
-  const parseIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-  const fmtDay = (date, opts = { day: "numeric", month: "short" }) => date.toLocaleDateString("tr-TR", opts);
-  const fmtTime = (ts) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-  const initials = (name) => name.split(" ").map((p) => p[0]).slice(0, 2).join("").toLocaleUpperCase("tr-TR");
-  const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const net = (d, y) => Math.round((d - y / 4) * 100) / 100;
-  const fmtNet = (n) => n.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const int = (v) => Math.max(0, parseInt(v, 10) || 0);
+  const day = (date, month = "short") => date.toLocaleDateString("tr-TR", { day: "numeric", month });
+  const num = (n) => n.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  const percent = (a, b) => (b ? `%${Math.round((a / b) * 100)}` : "–");
+  const options = (list, selected) => list.map(([v, label]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? "selected" : ""}>${esc(label)}</option>`).join("");
 
-  const allSubjects = () => [...new Set([...db.subjects.yks, ...db.subjects.lgs])];
-  const subjColor = (subject) => SUBJ_COLORS[allSubjects().indexOf(subject) % SUBJ_COLORS.length] || SUBJ_COLORS[0];
+  const isCoach = () => session.role === "coach";
   const student = (id) => db.students.find((s) => s.id === id);
-  const me = () => (session.role === "coach" ? db.coach : student(session.userId));
-  const weekStartIso = (offset) => iso(addDays(mondayOf(new Date()), offset * 7));
-  const weekLabel = (offset) => {
-    const start = parseIso(weekStartIso(offset));
-    const end = addDays(start, 6);
-    return `${fmtDay(start, { day: "numeric" })}–${fmtDay(end)}`;
+  const viewed = () => (isCoach() ? ui.studentId : session.userId);
+  const planOf = (studentId, week) => db.plans.find((p) => p.studentId === studentId && p.weekStart === week);
+  const findItem = (id) => {
+    const plan = db.plans.find((p) => p.items.some((i) => i.id === id));
+    return { plan, item: plan.items.find((i) => i.id === id) };
   };
-  const planFor = (studentId, weekIso) => db.plans.find((p) => p.studentId === studentId && p.weekStart === weekIso);
-  const findItem = (itemId) => {
-    for (const plan of db.plans) {
-      const item = plan.items.find((i) => i.id === itemId);
-      if (item) return { plan, item };
+  const ensurePlan = (studentId, week) => {
+    let plan = planOf(studentId, week);
+    if (!plan) {
+      plan = { id: uid("p"), studentId, weekStart: week, status: "draft", items: [] };
+      db.plans.push(plan);
     }
-    return null;
+    return plan;
   };
+  const hasQuestions = (item) => item.kind === "soru" || item.kind === "deneme";
+  const isDone = (item) => ["done", "partial"].includes(db.logs[item.id]?.status);
 
-  const emptyCounts = () => ({ 3: { d: 0, y: 0 }, 2: { d: 0, y: 0 }, 1: { d: 0, y: 0 }, 0: 0 });
-  const addCounts = (acc, c) => {
-    if (!c) return acc;
-    [3, 2, 1].forEach((n) => { acc[n].d += c[n].d; acc[n].y += c[n].y; });
-    acc[0] += c[0];
-    return acc;
+  const noCounts = () => ({ 3: { d: 0, y: 0 }, 2: { d: 0, y: 0 }, 1: { d: 0, y: 0 }, 0: 0 });
+  const add = (a, b) => {
+    [3, 2, 1].forEach((n) => { a[n].d += b[n].d; a[n].y += b[n].y; });
+    a[0] += b[0];
+    return a;
   };
-  const countTotal = (c) => (c ? c[3].d + c[3].y + c[2].d + c[2].y + c[1].d + c[1].y + c[0] : 0);
-  const countCorrect = (c) => c[3].d + c[2].d + c[1].d;
-  const countWrong = (c) => c[3].y + c[2].y + c[1].y;
+  const right = (c) => c[3].d + c[2].d + c[1].d;
+  const wrong = (c) => c[3].y + c[2].y + c[1].y;
+  const total = (c) => right(c) + wrong(c) + c[0];
+  // LGS'de üç, TYT ve AYT'de dört yanlış bir doğruyu götürür.
+  const net = (d, y, track) => d - y / (track === "lgs" ? 3 : 4);
+  const trackOf = (studentId) => student(studentId).track;
+  const examNet = (e) => e.results.reduce((s, r) => s + net(r.d, r.y, trackOf(e.studentId)), 0);
 
-  const weekProgress = (studentId, offset) => {
-    const plan = planFor(studentId, weekStartIso(offset));
-    if (!plan || plan.status !== "published") return { total: 0, done: 0, due: 0 };
-    const limit = offset < 0 ? 7 : offset > 0 ? 0 : todayIdx() + 1;
-    const due = plan.items.filter((i) => i.day < limit);
-    const done = plan.items.filter((i) => db.logs[i.id] && db.logs[i.id].status !== "skipped");
-    return { total: plan.items.length, done: done.length, due: due.length };
-  };
-
-  const collectCounts = (studentId, range, subject) => {
-    const acc = emptyCounts();
-    const bySubject = {};
-    const weeks = range === "1w" ? [0] : range === "4w" ? [0, -1, -2, -3] : null;
-    const allowed = weeks && new Set(weeks.map(weekStartIso));
-    db.plans
-      .filter((p) => p.studentId === studentId && (!allowed || allowed.has(p.weekStart)))
-      .forEach((plan) => plan.items.forEach((item) => {
+  const gather = (studentId, weeks, subject) => {
+    const since = weeks === "all" ? "" : weekIso(1 - Number(weeks));
+    const out = { all: noCounts(), subjects: {}, topics: [], given: 0, done: 0 };
+    const topics = {};
+    db.plans.filter((p) => p.studentId === studentId && p.status === "published" && p.weekStart >= since).forEach((plan) => {
+      plan.items.filter((i) => !subject || i.subject === subject).forEach((item) => {
         const log = db.logs[item.id];
-        if (!log || !log.counts || (subject && item.subject !== subject)) return;
-        addCounts(acc, log.counts);
-        bySubject[item.subject] = addCounts(bySubject[item.subject] || emptyCounts(), log.counts);
-      }));
-    return { acc, bySubject };
+        if (iso(addDays(parseIso(plan.weekStart), item.day)) <= todayIso() || log) out.given++;
+        if (isDone(item)) out.done++;
+        if (!log?.counts) return;
+        add(out.all, log.counts);
+        add(out.subjects[item.subject] ||= noCounts(), log.counts);
+        if (!log.counts[3].y) return;
+        const key = `${item.subject}|${item.topic}`;
+        topics[key] ||= { subject: item.subject, topic: item.topic, y: 0 };
+        topics[key].y += log.counts[3].y;
+      });
+    });
+    out.topics = Object.values(topics).sort((a, b) => b.y - a.y);
+    return out;
   };
 
-  const unreadFor = (userId, studentId) => {
-    const since = db.reads[userId] || 0;
-    return db.messages.filter((m) => m.studentId === studentId && m.from !== userId && m.at > since).length;
+  const unread = (studentId) => {
+    const me = isCoach() ? "c1" : session.userId;
+    return db.messages.filter((m) => m.studentId === studentId && m.from !== me && m.at > (db.reads[me]?.[studentId] ?? db.reads[me] ?? 0)).length;
   };
-  const totalUnread = () => (session.role === "coach"
-    ? db.students.reduce((s, st) => s + unreadFor("c1", st.id), 0)
-    : unreadFor(session.userId, session.userId));
-
-  // ---------- Bildirim ----------
-
-  let toastTimer = null;
-  const toast = (text, undo) => {
-    const el = $("#toast");
-    el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button" data-act="undo">Geri al</button>' : ""}`;
-    el.classList.add("show");
-    toast.undo = undo || null;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.classList.remove("show"); toast.undo = null; }, undo ? 5000 : 2600);
+  const markRead = (studentId) => {
+    const me = isCoach() ? "c1" : session.userId;
+    if (!unread(studentId)) return;
+    if (typeof db.reads[me] !== "object") {
+      const before = db.reads[me] ?? 0;
+      db.reads[me] = Object.fromEntries(db.students.map((s) => [s.id, before]));
+    }
+    db.reads[me][studentId] = Date.now();
+    save();
   };
 
-  // ---------- Giriş ----------
+  // ---------- Giriş ve kabuk ----------
 
-  const renderLogin = () => {
+  const navChoice = () => `
+    <fieldset><legend>Telefonda menü</legend><div class="choices">
+      <label><input type="radio" name="nav" value="tabs" data-change="nav" ${ui.nav === "tabs" ? "checked" : ""}>Altta sekmeler</label>
+      <label><input type="radio" name="nav" value="drawer" data-change="nav" ${ui.nav === "drawer" ? "checked" : ""}>Sol üstte menü</label>
+    </div></fieldset>`;
+
+  const loginPage = () => {
     const accounts = ui.loginRole === "coach" ? [db.coach] : db.students;
     return `
       <main class="login">
-        <form class="login-card" data-form="login">
-          <div class="brand"><span class="brand-mark">ÖK</span><div>Özelim Koçluk<small>Ders programı ve takip paneli</small></div></div>
-          <div>
-            <h1>Giriş yap</h1>
-            <p class="muted small">Hesap türünü seç.</p>
-          </div>
-          <div class="segmented full" role="group" aria-label="Hesap türü">
-            <button type="button" data-act="login-role" data-role="student" aria-pressed="${ui.loginRole === "student"}">Öğrenci</button>
-            <button type="button" data-act="login-role" data-role="coach" aria-pressed="${ui.loginRole === "coach"}">Öğretmen</button>
-          </div>
-          <label class="field"><span>Demo hesabı</span>
-            <select class="select" name="account">${accounts.map((a) => `<option value="${a.id}">${esc(a.name)}${a.goal ? ` · ${esc(a.goal)}` : ""}</option>`).join("")}</select>
-          </label>
-          <label class="field"><span>E-posta</span><input class="input" type="email" value="${ui.loginRole === "coach" ? "koc" : "ogrenci"}@ornek.com" readonly></label>
-          <label class="field"><span>Şifre</span><input class="input" type="password" value="demo-sifre" readonly></label>
-          <button class="btn btn-primary btn-block" type="submit">${ui.loginRole === "coach" ? "Öğretmen olarak gir" : "Öğrenci olarak gir"}</button>
-          <p class="login-note">Taslak sürüm. Giriş gerçek değil; veriler yalnızca bu tarayıcıda tutulur.</p>
-          <div class="login-foot">
-            <span class="small muted">Telefonda menü düzeni</span>
-            ${navToggle()}
-          </div>
+        <h1>Özelim Koçluk</h1>
+        <form data-form="login">
+          <fieldset><legend>Giriş</legend><div class="choices">
+            <label><input type="radio" name="role" value="student" data-change="login-role" ${ui.loginRole === "student" ? "checked" : ""}>Öğrenci</label>
+            <label><input type="radio" name="role" value="coach" data-change="login-role" ${ui.loginRole === "coach" ? "checked" : ""}>Öğretmen</label>
+          </div></fieldset>
+          <label class="field"><span>Örnek hesap</span><select name="account">${options(accounts.map((a) => [a.id, a.name]))}</select></label>
+          <button class="btn primary">Gir</button>
+          ${navChoice()}
         </form>
       </main>`;
   };
 
-  const navToggle = () => `
-    <div class="segmented full" role="group" aria-label="Menü düzeni">
-      <button type="button" data-act="nav-mode" data-mode="tabs" aria-pressed="${ui.nav === "tabs"}">Alt sekmeler</button>
-      <button type="button" data-act="nav-mode" data-mode="drawer" aria-pressed="${ui.nav === "drawer"}">Sol üst menü</button>
-    </div>`;
-
-  // ---------- Kabuk ----------
-
   const route = () => {
-    const name = location.hash.replace(/^#\/?/, "").split("/")[0];
-    const items = NAV[session.role].map((n) => n.id);
-    return name === "profil" || items.includes(name) ? name : items[0];
+    const name = location.hash.replace(/^#\/?/, "");
+    return name === "profile" || NAV[session.role].some(([id]) => id === name) ? name : NAV[session.role][0][0];
   };
-  const navTitle = (r) => (r === "profil" ? "Profil" : NAV[session.role].find((n) => n.id === r).label);
 
-  const renderShell = () => {
-    const r = route();
-    const user = me();
-    const unread = totalUnread();
-    const links = NAV[session.role].map((n) => `
-      <a href="#/${n.id}" ${r === n.id ? 'aria-current="page"' : ""}>${ICONS[n.icon]}<span>${n.label}</span>${n.id === "sohbet" && unread ? `<span class="count unread">${unread}</span>` : ""}</a>`).join("");
-    const tabs = NAV[session.role].map((n) => `
-      <a href="#/${n.id}" ${r === n.id ? 'aria-current="page"' : ""}>${ICONS[n.icon]}<span>${n.short}</span>${n.id === "sohbet" && unread ? '<i class="dot"></i>' : ""}</a>`).join("");
+  const PAGES = { students: () => studentsPage(), program: () => programPage(), results: () => resultsPage(), exams: () => examsPage(), chat: () => chatPage(), profile: () => profilePage() };
 
+  const shell = () => {
+    const at = route();
+    const page = PAGES[at]();
+    const waiting = isCoach() ? db.students.reduce((n, s) => n + unread(s.id), 0) : unread(session.userId);
+    const current = (id) => (id === at ? 'aria-current="page"' : "");
+    const user = isCoach() ? db.coach : student(session.userId);
+    const title = at === "profile" ? user.name : NAV[session.role].find(([id]) => id === at)[1];
+    const talking = at === "chat" && isCoach() && ui.talkWith;
     return `
-      <div class="shell nav-${ui.nav}">
-        <aside class="sidebar" id="sidebar" aria-label="Ana menü">
-          <div class="sidebar-head">
-            <div class="brand"><span class="brand-mark">ÖK</span><div>Özelim Koçluk<small>${session.role === "coach" ? "Öğretmen paneli" : "Öğrenci paneli"}</small></div></div>
-            <button class="icon-btn close-btn" type="button" data-act="drawer-close" aria-label="Menüyü kapat">${ICONS.close}</button>
-          </div>
-          <nav class="side-nav">
-            ${links}
-            <hr>
-            <a href="#/profil" ${r === "profil" ? 'aria-current="page"' : ""}>${ICONS.user}<span>Profil ve ayarlar</span></a>
-          </nav>
-          <div class="side-user">
-            <span class="avatar">${initials(user.name)}</span>
-            <div class="grow"><div>${esc(user.name)}</div><span class="small muted">${session.role === "coach" ? "Öğretmen" : esc(user.goal)}</span></div>
-            <button class="icon-btn" type="button" data-act="logout" aria-label="Çıkış yap" title="Çıkış yap">${ICONS.logout}</button>
-          </div>
-        </aside>
-        <div class="scrim" data-act="drawer-close"></div>
-        <header class="topbar">
-          <button class="icon-btn menu-btn" type="button" data-act="drawer-open" aria-label="Menüyü aç" aria-controls="sidebar">${ICONS.menu}</button>
-          <div class="topbar-title">${navTitle(r)}</div>
-          <button class="avatar-btn" type="button" data-act="go" data-to="profil" aria-label="Profil"><span class="avatar">${initials(user.name)}</span></button>
+      <div class="shell by-${ui.nav} ${at === "chat" ? "is-chat" : ""}">
+        <nav class="side" id="side" aria-label="Menü">
+          <div class="side-top">Özelim Koçluk<button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
+          ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${id === "chat" && waiting ? `<span>${waiting} yeni</span>` : ""}</a>`).join("")}
+          <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
+        </nav>
+        <button class="shade" data-act="menu-close" aria-label="Menüyü kapat" tabindex="-1"></button>
+        <header class="bar">
+          <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}</button>
+          <h1>${esc(title)}</h1>
+          <a class="me" href="#/profile" ${at === "profile" ? "hidden" : ""}>${esc(user.name.split(" ")[0])}</a>
         </header>
-        <main class="main" id="main">${renderPage(r)}</main>
-        <nav class="tabbar" aria-label="Sekmeler">${tabs}</nav>
+        <main class="page ${talking ? "has-talk" : ""}">${page}</main>
+        <nav class="tabs" aria-label="Sekmeler">
+          ${NAV[session.role].map(([id, , short]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}<span>${short}${id === "chat" && waiting ? ` (${waiting})` : ""}</span></a>`).join("")}
+        </nav>
       </div>`;
   };
 
-  const renderPage = (r) => {
-    if (r === "profil") return pageProfile();
-    if (session.role === "student") {
-      if (r === "program") return pageProgram(session.userId, false);
-      if (r === "sonuclar") return pageResults(session.userId);
-      if (r === "sinavlar") return pageExams([session.userId]);
-      if (r === "sohbet") return pageChat();
-    }
-    if (r === "ogrenciler") return pageStudents();
-    if (r === "programlar") return pageProgram(ui.studentId, true);
-    if (r === "sonuclar") return pageCoachResults();
-    if (r === "sinavlar") return pageExams(db.students.map((s) => s.id));
-    if (r === "sohbet") return pageChat();
-    return "";
-  };
+  const studentSelect = () => `<select data-change="student" aria-label="Öğrenci">${options(db.students.map((s) => [s.id, s.name]), ui.studentId)}</select>`;
 
-  // ---------- Ders programı ----------
+  // ---------- Öğrenciler ----------
 
-  const statusChip = (item) => {
+  const studentsPage = () => `
+    <table class="wide">
+      <thead><tr><th>Öğrenci</th><th>Bu hafta yapılan</th><th class="extra">Çözdüğü soru</th><th class="extra">Net</th><th class="extra">Eminken doğruluk</th><th>Emin ama yanlış</th></tr></thead>
+      <tbody>${db.students.map((s) => {
+        const month = gather(s.id, "4", "");
+        const plan = planOf(s.id, weekIso(0));
+        const week = plan?.status === "published" ? `${plan.items.filter(isDone).length} / ${plan.items.length}` : "yayında değil";
+        const sure = month.all[3];
+        return `<tr>
+          <th><button class="link" data-act="open-student" data-id="${s.id}">${esc(s.name)}</button><span class="sub">${esc(s.grade)}, ${esc(s.goal)}</span></th>
+          <td>${week}</td><td class="extra">${total(month.all)}</td><td class="extra">${num(net(right(month.all), wrong(month.all), s.track))}</td>
+          <td class="extra">${percent(sure.d, sure.d + sure.y)}</td><td>${sure.y}</td></tr>`;
+      }).join("")}</tbody>
+    </table>
+    <p class="sub" style="margin:10px 0 16px">Soru sayıları son 4 haftadan.</p>
+    <button class="btn" data-act="new-student">Öğrenci ekle</button>`;
+
+  const studentForm = () => openDialog("Öğrenci ekle", "", `
+    <label class="field"><span>Ad soyad</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <div class="pair">
+      <label class="field"><span>Sınıf</span><select name="grade">${options(["7. sınıf", "8. sınıf", "9. sınıf", "10. sınıf", "11. sınıf", "12. sınıf", "Mezun"].map((g) => [g, g]), "12. sınıf")}</select></label>
+      <label class="field"><span>Hedef</span><select name="goal">${options(["LGS", "YKS sayısal", "YKS eşit ağırlık", "YKS sözel", "YKS dil"].map((g) => [g, g]), "YKS sayısal")}</select></label>
+    </div>
+    <div class="actions"><button class="btn primary">Ekle</button></div>`, "student");
+
+  // ---------- Program ----------
+
+  const outcome = (item) => {
     const log = db.logs[item.id];
-    if (log) return `<span class="chip status ${STATUS[log.status].cls}">${STATUS[log.status].label}</span>`;
-    return '<span class="chip status">Bekliyor</span>';
+    if (!log) return "";
+    const word = { done: isCoach() ? "yapıldı" : "", partial: "yarım kaldı", skipped: "yapılmadı" }[log.status];
+    const score = log.counts ? `${right(log.counts)} doğru, ${wrong(log.counts)} yanlış, ${log.counts[0]} boş` : "";
+    const text = [word, score].filter(Boolean).join(", ");
+    return text ? `<span class="sub outcome">${text}</span>` : "";
   };
 
-  const lvBar = (c) => {
-    const total = countTotal(c);
-    if (!total) return "";
-    const seg = (n, v) => (v ? `<i class="lv${n}" style="width:${(v / total) * 100}%"></i>` : "");
-    return `<div class="lvbar" title="3: ${c[3].d + c[3].y} · 2: ${c[2].d + c[2].y} · 1: ${c[1].d + c[1].y} · 0: ${c[0]}">${seg(3, c[3].d + c[3].y)}${seg(2, c[2].d + c[2].y)}${seg(1, c[1].d + c[1].y)}${seg(0, c[0])}</div>`;
-  };
-
-  const taskCard = (item, editable) => {
-    const log = db.logs[item.id];
-    const meta = [KINDS[item.kind], item.target ? `${item.target} soru` : null, `${item.minutes} dk`].filter(Boolean);
-    let result = "";
-    if (log && log.counts) {
-      const c = log.counts;
-      result = `<span>· ${countCorrect(c)} D / ${countWrong(c)} Y / ${c[0]} B</span>`;
-    }
+  const taskRow = (item) => {
+    const status = db.logs[item.id]?.status;
+    const size = item.target ? `${item.target}\u00a0soru` : item.kind === "konu" ? "konu" : KINDS[item.kind].toLocaleLowerCase("tr-TR");
     return `
-      <button type="button" class="task ${log && log.status !== "skipped" ? "is-done" : ""}" style="--subj:${subjColor(item.subject)}" data-act="${editable ? "edit-item" : "open-item"}" data-id="${item.id}">
-        <div class="task-top"><span class="subj">${esc(item.subject)}</span>${statusChip(item)}</div>
-        <div class="task-title">${esc(item.topic)}</div>
-        <div class="task-meta">${meta.map(esc).join(" · ")} ${result}</div>
-        ${log && log.counts ? lvBar(log.counts) : ""}
-      </button>`;
+      <div class="task">
+        ${isCoach() ? "" : `<button class="tick" data-act="tick" data-id="${item.id}" aria-label="${esc(item.topic)}: ${status ? STATUS[status] : "işaretle"}"><i class="${status || ""}">${status ? ICONS[status] : ""}</i></button>`}
+        <button class="task-text" data-act="${isCoach() ? "edit-item" : "open-item"}" data-id="${item.id}">
+          <span class="topic">${esc(item.topic)}</span>
+          <span class="sub">${esc(item.subject)}, ${size}, ${item.minutes}\u00a0dk</span>
+          ${outcome(item)}
+        </button>
+      </div>`;
   };
 
-  const pageProgram = (studentId, editable) => {
-    const weekIso = weekStartIso(ui.weekOffset);
-    const plan = planFor(studentId, weekIso);
-    const visible = plan && (editable || plan.status === "published");
-    const isCurrent = ui.weekOffset === 0;
-    const progress = weekProgress(studentId, ui.weekOffset);
-    const st = student(studentId);
+  const programPage = () => {
+    const week = weekIso(ui.week);
+    const start = parseIso(week);
+    const plan = planOf(viewed(), week);
+    const items = plan && (isCoach() || plan.status === "published") ? plan.items : [];
+    const hidden = !isCoach() && plan?.status !== "published";
+    const isToday = (i) => ui.week === 0 && i === todayIdx();
+    const end = addDays(start, 6);
+    const span = start.getMonth() === end.getMonth() ? `${start.getDate()}–${day(end)}` : `${day(start)} – ${day(end)}`;
 
-    const head = `
-      <div class="page-head">
-        ${editable ? `
-          <select class="select" style="width:auto;min-width:200px" data-change="pick-student" aria-label="Öğrenci">
-            ${db.students.map((s) => `<option value="${s.id}" ${s.id === studentId ? "selected" : ""}>${esc(s.name)} · ${esc(s.goal)}</option>`).join("")}
-          </select>` : `<div class="grow"><h1>Bu hafta</h1><p>${progress.total ? `${progress.done}/${progress.total} görev tamamlandı` : "Program yok"}</p></div>`}
-        <div class="week-nav">
-          <button class="icon-btn" type="button" data-act="week" data-d="-1" aria-label="Önceki hafta">${ICONS.left}</button>
-          <span>${weekLabel(ui.weekOffset)}${isCurrent ? "" : ui.weekOffset < 0 ? " · geçmiş" : " · gelecek"}</span>
-          <button class="icon-btn" type="button" data-act="week" data-d="1" aria-label="Sonraki hafta">${ICONS.right}</button>
+    const tools = `
+      <div class="tools">
+        ${isCoach() ? studentSelect() : ""}
+        <div class="week">
+          <button class="icon" data-act="week" data-by="-1" aria-label="Önceki hafta">${ICONS.left}</button><b>${span}</b>
+          <button class="icon" data-act="week" data-by="1" aria-label="Sonraki hafta">${ICONS.right}</button>
         </div>
-        ${editable ? `<div class="grow"></div>${plan ? `
-          <span class="chip ${plan.status === "published" ? "chip-ok" : "chip-warn"}">${plan.status === "published" ? "Yayında" : "Taslak"}</span>
-          ${plan.status === "published"
-            ? '<button class="btn btn-sm" type="button" data-act="unpublish">Taslağa al</button>'
-            : '<button class="btn btn-sm btn-primary" type="button" data-act="publish">Yayınla</button>'}` : ""}
-          <button class="btn btn-sm" type="button" data-act="copy-week" title="Önceki haftanın görevlerini bu haftaya kopyala">${ICONS.copy}<span>Önceki haftayı kopyala</span></button>` : ""}
+        ${items.length ? `<span class="muted">${plan.status === "published" ? `${items.filter(isDone).length} / ${items.length} yapıldı` : "Taslak, öğrenci görmüyor"}</span>` : ""}
+        ${isCoach() ? `
+          <button class="link push" data-act="copy-week">Önceki haftayı kopyala</button>
+          ${plan?.status === "published"
+            ? '<button class="link" data-act="unpublish">Yayından kaldır</button>'
+            : `<button class="btn primary" data-act="publish" ${items.length ? "" : "disabled"}>Yayınla</button>`}` : ""}
       </div>`;
 
-    if (!visible) {
-      return `${head}${editable
-        ? `<div class="empty">${ICONS.empty}<b>Bu hafta için program yok</b><span>${esc(st.name)} için yeni bir hafta başlat ya da önceki haftayı kopyala.</span><button class="btn btn-primary" type="button" data-act="new-plan">${ICONS.plus}Boş program oluştur</button></div>`
-        : `<div class="empty">${ICONS.empty}<b>Program henüz yayınlanmadı</b><span>Koçun bu haftanın programını yayınlayınca burada göreceksin.</span></div>`}`;
-    }
+    if (hidden) return `${tools}<p class="muted">Koçun bu haftanın programını henüz yayınlamadı.</p>`;
 
-    const banner = editable && plan.status === "draft"
-      ? `<div class="banner">${ICONS.info}<span>Taslak: ${esc(st.name)} bu programı yayınlayana kadar görmez.</span></div>` : "";
-
-    const strip = `
-      <div class="day-strip" role="group" aria-label="Gün seç">
-        ${DAY_SHORT.map((d, i) => {
-          const items = plan.items.filter((it) => it.day === i);
-          const date = addDays(parseIso(weekIso), i);
-          const isToday = isCurrent && i === todayIdx();
-          return `<button type="button" class="${isToday ? "today" : ""}" data-act="day" data-day="${i}" aria-pressed="${ui.day === i}">
-            ${d}<b>${date.getDate()}</b>
-            <span class="pips">${items.slice(0, 4).map((it) => `<i class="${db.logs[it.id] && db.logs[it.id].status !== "skipped" ? "on" : ""}"></i>`).join("")}</span>
-          </button>`;
-        }).join("")}
-      </div>`;
-
-    const cols = DAY_LONG.map((name, i) => {
-      const items = plan.items.filter((it) => it.day === i);
-      const date = addDays(parseIso(weekIso), i);
-      const isToday = isCurrent && i === todayIdx();
-      return `
-        <section class="day-col ${ui.day === i ? "is-selected" : ""} ${isToday ? "today" : ""}" aria-label="${name}">
-          <div class="day-col-head"><b>${name}</b><span class="muted">${fmtDay(date)}</span></div>
-          ${items.length ? items.map((it) => taskCard(it, editable)).join("") : editable ? "" : '<div class="empty small" style="padding:20px 12px">Bu gün için görev yok.</div>'}
-          ${editable ? `<button type="button" class="add-slot" data-act="add-item" data-day="${i}">${ICONS.plus}Görev ekle</button>` : ""}
+    return `${tools}
+      <div class="days">${DAY_SHORT.map((name, i) => `<button class="${isToday(i) ? "today" : ""}" data-act="day" data-day="${i}" aria-pressed="${ui.day === i}">${name}<b>${addDays(start, i).getDate()}</b></button>`).join("")}</div>
+      <div class="grid">${DAY_LONG.map((name, i) => {
+        const tasks = items.filter((t) => t.day === i);
+        return `<section class="day ${ui.day === i ? "on" : ""} ${isToday(i) ? "today" : ""}" aria-label="${name}">
+          <span class="day-name">${name} ${addDays(start, i).getDate()}</span>
+          ${tasks.map(taskRow).join("") || (isCoach() ? "" : '<p class="muted">Görev yok.</p>')}
+          ${isCoach() ? `<button class="link" data-act="add-item" data-day="${i}">Görev ekle</button>` : ""}
         </section>`;
-    }).join("");
-
-    return `${head}${banner}${strip}<div class="week-grid">${cols}</div>`;
+      }).join("")}</div>`;
   };
 
-  // ---------- Görev sayfası (öğrenci) ----------
+  // ---------- Pencere ----------
 
-  const stepper = (name, value, label) => `
-    <span class="stepper-wrap ${name.endsWith("y") ? "second" : ""}">
-      <span class="stepper">
-        <button type="button" data-act="step" data-name="${name}" data-d="-1" aria-label="${label} azalt">−</button>
-        <input type="number" inputmode="numeric" min="0" name="${name}" value="${value}" aria-label="${label}">
-        <button type="button" data-act="step" data-name="${name}" data-d="1" aria-label="${label} artır">+</button>
-      </span>
-      <small>${label.split(" ")[1]}</small>
-    </span>`;
+  const sheet = $("#sheet");
+  const openDialog = (title, sub, body, form, id = "") => {
+    const top = `<div class="dialog-top"><div><h2>${title}</h2>${sub ? `<span class="sub">${sub}</span>` : ""}</div><button type="button" class="icon" data-act="close" aria-label="Kapat">${ICONS.close}</button></div>`;
+    sheet.innerHTML = form ? `<form data-form="${form}" data-id="${id}">${top}${body}</form>` : `<div class="body">${top}${body}</div>`;
+    sheet.setAttribute("aria-label", title);
+    sheet.showModal();
+    sheet.scrollTop = 0;
+    updateSum();
+  };
 
-  const metaInput = (c, target) => `
-    <div class="meta-input" data-target="${target || 0}">
-      ${LEVELS.map((lv) => (lv.n === 0
-        ? `<div class="meta-line blank lv0"><span class="lv-badge">0</span><span class="lbl"><b>${lv.name}</b><span>${lv.hint}</span></span>${stepper("c0", c[0], "0 boş")}</div>`
-        : `<div class="meta-line lv${lv.n}"><span class="lv-badge">${lv.n}</span><span class="lbl"><b>${lv.name}</b><span>${lv.hint}</span></span>${stepper(`c${lv.n}d`, c[lv.n].d, `${lv.n} doğru`)}${stepper(`c${lv.n}y`, c[lv.n].y, `${lv.n} yanlış`)}</div>`)).join("")}
-      <div class="meta-sum" id="meta-sum"></div>
-    </div>`;
+  const countField = (name, value, label) => `<input type="number" inputmode="numeric" min="0" max="999" name="${name}" value="${value || ""}" placeholder="0" aria-label="${label}">`;
+
+  const countsTable = (c) => `
+    <table class="entry">
+      <thead><tr><th>Cevaplarken ne kadar emindin?</th><th>Doğru</th><th>Yanlış</th></tr></thead>
+      <tbody>${LEVELS.map(([n, name, hint]) => `<tr>
+        <th><span class="n">${n}</span>${name}${hint ? `<span class="sub">${hint}</span>` : ""}</th>
+        ${n ? `<td>${countField(`c${n}d`, c[n].d, `${name}, doğru`)}</td><td>${countField(`c${n}y`, c[n].y, `${name}, yanlış`)}</td>` : `<td colspan="2">${countField("c0", c[0], "Boş soru sayısı")}</td>`}
+      </tr>`).join("")}</tbody>
+    </table>
+    <p id="sum" aria-live="polite"></p>`;
 
   const readCounts = (form) => {
-    const v = (n) => Math.max(0, parseInt(form.elements[n]?.value, 10) || 0);
+    const v = (name) => int(form.elements[name].value);
     return { 3: { d: v("c3d"), y: v("c3y") }, 2: { d: v("c2d"), y: v("c2y") }, 1: { d: v("c1d"), y: v("c1y") }, 0: v("c0") };
   };
 
-  const updateMetaSum = () => {
-    const form = $("#sheet-root form");
-    const box = form && form.querySelector(".meta-input");
-    if (!box) return;
-    const c = readCounts(form);
-    const total = countTotal(c);
-    const target = Number(box.dataset.target);
-    const sum = $("#meta-sum");
-    sum.classList.toggle("over", target > 0 && total > target);
-    sum.innerHTML = `<span>Toplam <b>${total}</b>${target ? ` / ${target}` : ""} soru</span><span>${countCorrect(c)} D · ${countWrong(c)} Y · Net <b>${fmtNet(net(countCorrect(c), countWrong(c)))}</b></span>`;
+  const updateSum = () => {
+    const sum = $("#sum");
+    if (!sum) return;
+    const c = readCounts(sheet.querySelector("form"));
+    sum.textContent = total(c) ? `${total(c)} soru: ${right(c)} doğru, ${wrong(c)} yanlış, ${c[0]} boş` : "";
   };
 
-  const openSheet = (html) => {
-    $("#sheet-root").innerHTML = `<div class="sheet-scrim" data-act="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
-    document.body.style.overflow = "hidden";
-    updateMetaSum();
-    const first = $("#sheet-root .sheet [autofocus]");
-    if (first) first.focus();
-  };
-  const closeSheet = () => {
-    $("#sheet-root").innerHTML = "";
-    document.body.style.overflow = "";
+  const showError = (text) => {
+    const box = sheet.querySelector(".error");
+    box.textContent = text;
+    box.scrollIntoView({ block: "nearest" });
   };
 
-  const sheetHead = (title, sub) => `
-    <span class="sheet-grab"></span>
-    <div class="sheet-head"><div class="grow"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>
-    <button class="icon-btn" type="button" data-act="sheet-close" aria-label="Kapat">${ICONS.close}</button></div>`;
-
-  const openItem = (itemId) => {
-    const { plan, item } = findItem(itemId);
-    const log = db.logs[item.id];
-    const status = log ? log.status : "done";
+  const openItem = (id) => {
+    const { plan, item } = findItem(id);
+    const log = db.logs[id];
     const date = addDays(parseIso(plan.weekStart), item.day);
-    const hasQuestions = item.kind === "soru" || item.kind === "deneme";
-    const c = (log && log.counts) || emptyCounts();
-    openSheet(`
-      <form data-form="log" data-id="${item.id}" style="display:contents">
-        ${sheetHead(esc(item.topic), `${esc(item.subject)} · ${DAY_LONG[item.day]}, ${fmtDay(date, { day: "numeric", month: "long" })}`)}
-        <div class="sheet-body">
-          <dl class="info-list">
-            <dt>Tür</dt><dd>${KINDS[item.kind]}</dd>
-            ${item.target ? `<dt>Hedef</dt><dd>${item.target} soru</dd>` : ""}
-            <dt>Süre</dt><dd>${item.minutes} dk</dd>
-          </dl>
-          ${item.note ? `<div class="coach-note"><b>Koçun notu:</b> ${esc(item.note)}</div>` : ""}
-          <div class="field"><span>Durum</span>
-            <div class="segmented full" role="group" aria-label="Durum">
-              ${Object.entries(STATUS).map(([k, s]) => `<button type="button" data-act="pick-status" data-status="${k}" aria-pressed="${status === k}">${s.label}</button>`).join("")}
-            </div>
-            <input type="hidden" name="status" value="${status}">
-          </div>
-          ${hasQuestions ? `
-            <div class="field"><span>Metakognitif puan: her soruyu ne kadar emin işaretledin?</span>${metaInput(c, item.target)}</div>` : ""}
-          <label class="field"><span>Harcanan süre (dk)</span><input class="input" type="number" inputmode="numeric" min="0" name="spent" value="${log ? log.spent : item.minutes}"></label>
-          <label class="field"><span>Koçuma not (isteğe bağlı)</span><textarea class="textarea" name="note" placeholder="Zorlandığın yer, sorun…">${esc(log ? log.note : "")}</textarea></label>
-        </div>
-        <div class="sheet-foot">
-          ${log ? '<button class="btn btn-ghost btn-danger" type="button" data-act="clear-log">Kaydı sil</button>' : ""}
-          <button class="btn" type="button" data-act="sheet-close">Vazgeç</button>
-          <button class="btn btn-primary" type="submit">Kaydet</button>
-        </div>
-      </form>`);
+    const size = item.target ? `${item.target} soru` : KINDS[item.kind].toLocaleLowerCase("tr-TR");
+    openDialog(esc(item.topic), `${esc(item.subject)}, ${size}, ${item.minutes} dk. ${day(date, "long")} ${DAY_LONG[item.day]}`, `
+      ${item.note ? `<p class="note">${esc(item.note)}</p>` : ""}
+      <div class="choices">${Object.entries(STATUS).map(([k, label]) => `<label><input type="radio" name="status" value="${k}" ${k === (log?.status || "done") ? "checked" : ""}>${label}</label>`).join("")}</div>
+      <div id="work" ${log?.status === "skipped" ? "hidden" : ""}>
+        ${hasQuestions(item) ? `<div>${countsTable(log?.counts || noCounts())}</div>` : ""}
+        <label class="field" style="max-width:140px"><span>Süre (dk)</span><input type="number" inputmode="numeric" min="0" max="999" name="spent" value="${log?.spent || item.minutes}"></label>
+      </div>
+      <label class="field"><span>Koçuna not</span><textarea name="note" maxlength="1000">${esc(log?.note)}</textarea></label>
+      <p class="error" role="alert"></p>
+      <div class="actions">${log ? '<button type="button" class="link" data-act="clear-log">İşareti kaldır</button>' : ""}<button class="btn primary">Kaydet</button></div>`, "log", id);
   };
 
-  // ---------- Görev formu (öğretmen) ----------
-
-  const openItemEditor = (itemId, day) => {
-    const found = itemId ? findItem(itemId) : null;
-    const item = found ? found.item : { day, subject: "", topic: "", kind: "soru", minutes: 60, target: 40, note: "" };
-    const st = student(ui.studentId);
-    const subjects = db.subjects[st.track];
-    const log = found && db.logs[item.id];
-    openSheet(`
-      <form data-form="item" data-id="${itemId || ""}" style="display:contents">
-        ${sheetHead(itemId ? "Görevi düzenle" : "Görev ekle", `${esc(st.name)} · ${weekLabel(ui.weekOffset)}`)}
-        <div class="sheet-body">
-          ${log ? `<div class="banner info">${ICONS.info}<span>Öğrenci işaretledi: ${STATUS[log.status].label}${log.counts ? ` · ${countCorrect(log.counts)} D / ${countWrong(log.counts)} Y / ${log.counts[0]} B` : ""}${log.note ? ` · “${esc(log.note)}”` : ""}</span></div>` : ""}
-          <div class="grid-2">
-            <label class="field"><span>Gün</span><select class="select" name="day">${DAY_LONG.map((d, i) => `<option value="${i}" ${i === item.day ? "selected" : ""}>${d}</option>`).join("")}</select></label>
-            <label class="field"><span>Ders</span><select class="select" name="subject" required>${subjects.map((s) => `<option ${s === item.subject ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
-          </div>
-          <label class="field"><span>Konu</span><input class="input" name="topic" required value="${esc(item.topic)}" placeholder="Örn. Türev alma kuralları" autofocus></label>
-          <label class="field"><span>Tür</span><select class="select" name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === item.kind ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-          <div class="grid-2">
-            <label class="field"><span>Hedef soru</span><input class="input" type="number" inputmode="numeric" min="0" name="target" value="${item.target || ""}" placeholder="—"></label>
-            <label class="field"><span>Süre (dk)</span><input class="input" type="number" inputmode="numeric" min="5" step="5" name="minutes" value="${item.minutes}" required></label>
-          </div>
-          <label class="field"><span>Öğrenciye not</span><textarea class="textarea" name="note" placeholder="Kaynak, sayfa, dikkat edilecek nokta…">${esc(item.note)}</textarea></label>
-        </div>
-        <div class="sheet-foot">
-          ${itemId ? '<button class="btn btn-ghost btn-danger" type="button" data-act="delete-item">Sil</button>' : ""}
-          <button class="btn" type="button" data-act="sheet-close">Vazgeç</button>
-          <button class="btn btn-primary" type="submit">${itemId ? "Kaydet" : "Ekle"}</button>
-        </div>
-      </form>`);
+  const itemForm = (id, preset) => {
+    const item = id ? findItem(id).item : { kind: "soru", minutes: 60, target: 40, topic: "", note: "", ...preset };
+    const log = id && db.logs[id];
+    const who = student(ui.studentId);
+    openDialog(id ? "Görevi düzenle" : "Görev ekle", esc(who.name), `
+      ${log?.note ? `<p class="note">${esc(log.note)}<span class="sub">${esc(who.name)}</span></p>` : ""}
+      <label class="field"><span>Konu</span><input name="topic" required maxlength="120" value="${esc(item.topic)}"></label>
+      <div class="pair">
+        <label class="field"><span>Ders</span><select name="subject">${options(db.subjects[who.track].map((s) => [s, s]), item.subject)}</select></label>
+        <label class="field"><span>Gün</span><select name="day">${options(DAY_LONG.map((d, i) => [i, d]), item.day)}</select></label>
+      </div>
+      <label class="field"><span>Tür</span><select name="kind">${options(Object.entries(KINDS), item.kind)}</select></label>
+      <div class="pair">
+        <label class="field"><span>Soru sayısı</span><input type="number" inputmode="numeric" min="0" max="999" name="target" value="${item.target || ""}"></label>
+        <label class="field"><span>Süre (dk)</span><input type="number" inputmode="numeric" min="5" max="600" name="minutes" value="${item.minutes}" required></label>
+      </div>
+      <label class="field"><span>Öğrenciye not</span><textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
+      <div class="actions">${id ? '<button type="button" class="link" data-act="delete-item">Görevi sil</button>' : ""}<button class="btn primary">${id ? "Kaydet" : "Ekle"}</button></div>`, "item", id || "");
   };
 
   // ---------- Sonuçlar ----------
 
-  const metaTable = (c) => {
-    const rows = LEVELS.map((lv) => {
-      if (lv.n === 0) {
-        return `<tr class="lv0"><td><span class="lv-badge">0</span></td><td class="meta-row-label"><b>${lv.name}</b><span>${lv.hint}</span></td><td class="r">${c[0]}</td><td class="r">—</td><td class="r">—</td><td>—</td></tr>`;
-      }
-      const n = c[lv.n].d + c[lv.n].y;
-      const acc = pct(c[lv.n].d, n);
-      return `<tr class="lv${lv.n}"><td><span class="lv-badge">${lv.n}</span></td><td class="meta-row-label"><b>${lv.name}</b><span>${lv.hint}</span></td>
-        <td class="r">${n}</td><td class="r">${c[lv.n].d}</td><td class="r">${c[lv.n].y}</td>
-        <td><div class="acc-bar"><div class="progress"><i style="width:${acc}%"></i></div><span class="num small">%${acc}</span></div></td></tr>`;
-    }).join("");
-    return `<div class="table-wrap"><table class="meta-table"><thead><tr><th></th><th>Seviye</th><th class="r">Soru</th><th class="r">Doğru</th><th class="r">Yanlış</th><th>Doğruluk</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  };
+  const levelTable = (c) => `
+    <table>
+      <thead><tr><th>Eminlik</th><th>Soru</th><th>Doğru</th><th>Yanlış</th><th>Doğruluk</th></tr></thead>
+      <tbody>${LEVELS.map(([n, name]) => {
+        if (!n) return `<tr><th>0 ${name}</th><td>${c[0]}</td><td></td><td></td><td></td></tr>`;
+        const { d, y } = c[n];
+        return `<tr><th>${n} ${name}</th><td>${d + y}</td><td>${d}</td><td class="${n === 3 && y ? "wrong" : ""}">${y}</td><td>${percent(d, d + y)}</td></tr>`;
+      }).join("")}</tbody>
+    </table>`;
 
-  const insights = (c) => {
-    const n3 = c[3].d + c[3].y;
-    const n2 = c[2].d + c[2].y;
-    const n1 = c[1].d + c[1].y;
-    const list = [];
-    if (n3) list.push([3, c[3].y
-      ? `“Eminim” işaretli ${n3} sorunun <b>${c[3].y}</b> tanesi yanlış (%${pct(c[3].y, n3)}). Bunlar yanlış öğrenilmiş bilgiye işaret eder; önce bunlara dönülmeli.`
-      : `“Eminim” işaretli ${n3} sorunun hepsi doğru. Öz değerlendirme isabetli.`]);
-    if (n2) list.push([2, `Şüpheli kalınan ${n2} sorunun %${pct(c[2].d, n2)}'i doğru. Bu konular yarım oturmuş; tekrar listesine alınmalı.`]);
-    if (n1) list.push([1, `Sallanan ${n1} sorunun ${c[1].d} tanesi tuttu. Bunlar bilinmiyor sayılmalı; doğruların %${pct(c[1].d, countCorrect(c) || 1)}'i şanstan geliyor.`]);
-    if (c[0]) list.push([0, `${c[0]} soru boş bırakıldı.`]);
-    return list.length ? `<div class="insights">${list.map(([n, t]) => `<div class="insight lv${n}"><span class="lv-badge">${n}</span><span>${t}</span></div>`).join("")}</div>` : "";
-  };
-
-  const resultsBody = (studentId) => {
-    const st = student(studentId);
-    const { acc, bySubject } = collectCounts(studentId, ui.resultsRange, ui.resultsSubject);
-    const total = countTotal(acc);
-    const progress = ui.resultsRange === "1w" ? [weekProgress(studentId, 0)] : [0, -1, -2, -3].map((o) => weekProgress(studentId, o));
-    const done = progress.reduce((s, p) => s + p.done, 0);
-    const due = progress.reduce((s, p) => s + p.due, 0);
-    const n3 = acc[3].d + acc[3].y;
-
-    const filters = `
-      <div class="stack-sm" style="margin-bottom:16px">
-        <div class="row row-wrap">
-          <div class="segmented" role="group" aria-label="Dönem">
-            ${[["1w", "Bu hafta"], ["4w", "Son 4 hafta"], ["all", "Tümü"]].map(([k, l]) => `<button type="button" data-act="results-range" data-range="${k}" aria-pressed="${ui.resultsRange === k}">${l}</button>`).join("")}
-          </div>
-        </div>
-        <div class="filter-chips" role="group" aria-label="Ders">
-          <button type="button" data-act="results-subject" data-subject="" aria-pressed="${!ui.resultsSubject}">Tüm dersler</button>
-          ${db.subjects[st.track].map((s) => `<button type="button" data-act="results-subject" data-subject="${esc(s)}" aria-pressed="${ui.resultsSubject === s}">${esc(s)}</button>`).join("")}
-        </div>
+  const resultsPage = () => {
+    const who = student(viewed());
+    const r = gather(who.id, ui.range, ui.subject);
+    const tools = `
+      <div class="tools">
+        ${isCoach() ? studentSelect() : ""}
+        <select data-change="range" aria-label="Dönem">${options([["1", "Bu hafta"], ["4", "Son 4 hafta"], ["all", "Tüm zamanlar"]], ui.range)}</select>
+        <select data-change="subject" aria-label="Ders">${options([["", "Tüm dersler"], ...db.subjects[who.track].map((s) => [s, s])], ui.subject)}</select>
       </div>`;
+    if (!total(r.all)) return `${tools}<p class="muted">Bu dönemde soru girişi yok.</p>`;
 
-    if (!total) {
-      return `${filters}<div class="empty">${ICONS.chart}<b>Bu filtrede kayıt yok</b><span>Soru çözümü görevlerini işaretledikçe sonuçlar burada birikir.</span></div>`;
-    }
-
-    const subjectRows = Object.entries(bySubject).sort((a, b) => countTotal(b[1]) - countTotal(a[1])).map(([s, c]) => {
-      const s3 = c[3].d + c[3].y;
-      return `<tr><td><span class="row" style="gap:8px"><i style="width:8px;height:8px;border-radius:2px;background:${subjColor(s)}"></i>${esc(s)}</span></td>
-        <td class="r">${countTotal(c)}</td><td class="r">${countCorrect(c)}</td><td class="r">${countWrong(c)}</td><td class="r">${c[0]}</td>
-        <td class="r"><b>${fmtNet(net(countCorrect(c), countWrong(c)))}</b></td>
-        <td class="r">${s3 ? `%${pct(c[3].d, s3)}` : "—"}</td>
-        <td class="r">${c[3].y ? `<span class="chip chip-danger">${c[3].y}</span>` : "0"}</td></tr>`;
-    }).join("");
-
-    return `
-      ${filters}
-      <div class="kpis" style="margin-bottom:16px">
-        <div class="kpi"><div class="label">Çözülen soru</div><div class="value">${total}</div><div class="hint">${countCorrect(acc)} D · ${countWrong(acc)} Y · ${acc[0]} B</div></div>
-        <div class="kpi"><div class="label">Net</div><div class="value">${fmtNet(net(countCorrect(acc), countWrong(acc)))}</div><div class="hint">Doğruluk %${pct(countCorrect(acc), countCorrect(acc) + countWrong(acc))}</div></div>
-        <div class="kpi"><div class="label">Görev tamamlama</div><div class="value">%${pct(done, due)}</div><div class="hint">${done}/${due} görev</div></div>
-        <div class="kpi"><div class="label">Eminim ama yanlış</div><div class="value" style="color:var(--danger)">${acc[3].y}</div><div class="hint">“3” işaretli ${n3} sorudan</div></div>
-      </div>
-      <div class="results-layout">
-        <div class="card">
-          <div class="card-head"><h2 class="grow">Metakognitif dağılım</h2></div>
-          ${metaTable(acc)}
-          <div class="card-pad" style="border-top:1px solid var(--line)">${lvBar(acc)}<div class="legend" style="margin-top:10px">${LEVELS.map((lv) => `<span class="lv${lv.n}"><i></i>${lv.n} · ${lv.name}</span>`).join("")}</div></div>
-        </div>
-        <div class="stack">
-          <div class="card"><div class="card-head"><h2>Değerlendirme</h2></div><div class="card-pad">${insights(acc)}</div></div>
-        </div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <div class="card-head"><h2>Ders bazında</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>Ders</th><th class="r">Soru</th><th class="r">D</th><th class="r">Y</th><th class="r">B</th><th class="r">Net</th><th class="r">“3” doğruluğu</th><th class="r">3 ama yanlış</th></tr></thead><tbody>${subjectRows}</tbody></table></div>
-      </div>`;
-  };
-
-  const pageResults = (studentId) => `<div class="page-head"><div class="grow"><h1>Sonuçlarım</h1><p>Soru çözümlerinin metakognitif puanlara göre dağılımı</p></div></div>${resultsBody(studentId)}`;
-
-  const pageCoachResults = () => {
-    const picker = `
-      <select class="select" style="width:auto;min-width:220px" data-change="results-student" aria-label="Öğrenci">
-        <option value="all" ${ui.resultsStudent === "all" ? "selected" : ""}>Tüm öğrenciler (karşılaştırma)</option>
-        ${db.students.map((s) => `<option value="${s.id}" ${ui.resultsStudent === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
-      </select>`;
-    if (ui.resultsStudent !== "all") {
-      return `<div class="page-head">${picker}</div>${resultsBody(ui.resultsStudent)}`;
-    }
-    const rows = db.students.map((s) => {
-      const { acc } = collectCounts(s.id, "4w", "");
-      const n3 = acc[3].d + acc[3].y;
-      const n1 = acc[1].d + acc[1].y;
-      const p = [0, -1, -2, -3].map((o) => weekProgress(s.id, o));
-      const done = p.reduce((a, x) => a + x.done, 0);
-      const due = p.reduce((a, x) => a + x.due, 0);
-      const acc3 = pct(acc[3].d, n3);
-      return `<tr class="clickable" data-act="results-open" data-id="${s.id}">
-        <td><b>${esc(s.name)}</b><div class="small muted">${esc(s.goal)}</div></td>
-        <td class="r">%${pct(done, due)}</td><td class="r">${countTotal(acc)}</td>
-        <td class="r">${fmtNet(net(countCorrect(acc), countWrong(acc)))}</td>
-        <td class="r"><span class="chip ${acc3 < 85 ? "chip-danger" : "chip-ok"}">%${acc3}</span></td>
-        <td class="r">${acc[3].y}</td>
-        <td class="r">${n1 ? `%${pct(acc[1].d, n1)}` : "—"}</td>
-        <td class="r">${acc[0]}</td></tr>`;
-    }).join("");
-    return `
-      <div class="page-head">${picker}<div class="grow"></div><span class="small muted">Son 4 hafta</span></div>
-      <div class="card">
-        <div class="table-wrap"><table>
-          <thead><tr><th>Öğrenci</th><th class="r">Tamamlama</th><th class="r">Soru</th><th class="r">Net</th><th class="r">“3” doğruluğu</th><th class="r">3 ama yanlış</th><th class="r">Sallayıp tutan</th><th class="r">Boş</th></tr></thead>
-          <tbody>${rows}</tbody></table></div>
-      </div>
-      <p class="small muted" style="margin-top:12px">“3” doğruluğu %85'in altındaysa öğrenci kendinden fazla emin: bildiğini sandığı konular yeniden ele alınmalı.</p>`;
-  };
-
-  // ---------- Öğrenciler ----------
-
-  const pageStudents = () => {
-    const cards = db.students.map((s) => {
-      const p = weekProgress(s.id, 0);
-      const { acc } = collectCounts(s.id, "4w", "");
-      const unread = unreadFor("c1", s.id);
-      const next = planFor(s.id, weekStartIso(1));
-      return `
-        <button type="button" class="student-card" data-act="open-student" data-id="${s.id}">
-          <div class="row"><span class="avatar">${initials(s.name)}</span><div class="grow"><b>${esc(s.name)}</b><div class="small muted">${esc(s.grade)} · ${esc(s.goal)}</div></div>${unread ? `<span class="unread">${unread}</span>` : ""}</div>
-          <div class="stack-sm"><div class="row small"><span class="grow muted">Bu hafta</span><span class="num">${p.done}/${p.total} görev</span></div><div class="progress"><i style="width:${pct(p.done, p.total)}%"></i></div></div>
-          <div class="student-stats">
-            <div><b>${fmtNet(net(countCorrect(acc), countWrong(acc)))}</b>Net (4 hafta)</div>
-            <div><b style="color:var(--danger)">${acc[3].y}</b>3 ama yanlış</div>
-            <div><b>${acc[0]}</b>Boş</div>
-          </div>
-          <div class="row row-wrap" style="gap:6px">${next ? `<span class="chip ${next.status === "published" ? "chip-ok" : "chip-warn"}">Gelecek hafta: ${next.status === "published" ? "yayında" : "taslak"}</span>` : '<span class="chip">Gelecek hafta: yok</span>'}</div>
-        </button>`;
-    }).join("");
-    return `<div class="page-head"><div class="grow"><h1>Öğrencilerim</h1><p>${db.students.length} öğrenci · ${weekLabel(0)}</p></div><button class="btn btn-sm" type="button" data-act="invite">${ICONS.plus}Öğrenci davet et</button></div><div class="student-grid">${cards}</div>`;
+    const topics = r.topics.slice(0, 8);
+    return `${tools}
+      <p class="summary">${total(r.all)} soru, net ${num(net(right(r.all), wrong(r.all), who.track))}. Verilen ${r.given} görevden ${r.done} tanesi yapıldı.</p>
+      ${levelTable(r.all)}
+      ${topics.length ? `<table>
+        <thead><tr><th>Emin olup yanlış yapılan konular</th><th>Yanlış</th>${isCoach() ? "<th></th>" : ""}</tr></thead>
+        <tbody>${topics.map((t) => `<tr><th>${esc(t.topic)}<span class="sub">${esc(t.subject)}</span></th><td>${t.y}</td>${isCoach() ? `<td><button class="link" style="min-height:0" data-act="plan-review" data-subject="${esc(t.subject)}" data-topic="${esc(t.topic)}">Tekrar ver</button></td>` : ""}</tr>`).join("")}</tbody>
+      </table>` : ""}
+      ${ui.subject ? "" : `<table>
+        <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
+        <tbody>${Object.entries(r.subjects).sort((a, b) => total(b[1]) - total(a[1])).map(([s, c]) => `<tr><th>${esc(s)}</th><td>${right(c)}</td><td>${wrong(c)}</td><td>${c[0]}</td><td>${num(net(right(c), wrong(c), who.track))}</td></tr>`).join("")}</tbody>
+      </table>`}`;
   };
 
   // ---------- Sınavlar ----------
 
-  const examNet = (e) => e.results.reduce((s, r) => s + net(r.d, r.y), 0);
-
-  const pageExams = (studentIds) => {
-    const isCoach = session.role === "coach";
-    const ids = isCoach && ui.examFilter !== "all" ? [ui.examFilter] : studentIds;
-    const exams = db.exams.filter((e) => ids.includes(e.studentId));
-    const today = iso(new Date());
-    const upcoming = exams.filter((e) => !e.results && e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-    const waiting = exams.filter((e) => !e.results && e.date < today);
-    const past = exams.filter((e) => e.results).sort((a, b) => b.date.localeCompare(a.date));
-
-    const item = (e) => {
-      const d = parseIso(e.date);
-      const who = isCoach ? ` · ${esc(student(e.studentId).name)}` : "";
-      return `
-        <button type="button" class="exam-item" data-act="open-exam" data-id="${e.id}">
-          <div class="exam-date"><b>${d.getDate()}</b><span>${fmtDay(d, { month: "short" })}</span></div>
-          <div class="grow"><b>${esc(e.name)}</b><div class="small muted">${esc(e.kind)}${who}</div></div>
-          ${e.results ? `<div class="exam-net"><b>${fmtNet(examNet(e))}</b><span>net</span></div>` : `<span class="chip ${e.date < today ? "chip-warn" : "chip-primary"}">${e.date < today ? "Sonuç bekleniyor" : "Yaklaşan"}</span>`}
-        </button>`;
+  const examsPage = () => {
+    const list = db.exams
+      .filter((e) => (isCoach() ? !ui.examStudent || e.studentId === ui.examStudent : e.studentId === session.userId))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const value = (e) => {
+      if (e.results) return `${num(examNet(e))} net`;
+      if (e.date > todayIso()) {
+        const days = Math.round((parseIso(e.date) - parseIso(todayIso())) / 864e5);
+        return `<span class="muted">${days === 1 ? "yarın" : `${days} gün sonra`}</span>`;
+      }
+      return isCoach() ? '<span class="muted">sonuç girilmedi</span>' : "Sonucu gir";
     };
-    const section = (title, list) => (list.length ? `<div class="section-label">${title}</div><div class="exam-list">${list.map(item).join("")}</div>` : "");
-
     return `
-      <div class="page-head">
-        <div class="grow"><h1>${isCoach ? "Sınavlar" : "Sınavlarım"}</h1><p>Denemeler ve sonuçları</p></div>
-        ${isCoach ? `
-          <select class="select" style="width:auto" data-change="exam-filter" aria-label="Öğrenci">
-            <option value="all">Tüm öğrenciler</option>
-            ${db.students.map((s) => `<option value="${s.id}" ${ui.examFilter === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
-          </select>
-          <button class="btn btn-sm btn-primary" type="button" data-act="assign-exam">${ICONS.plus}Sınav ata</button>` : ""}
-      </div>
-      <div class="stack">
-        ${section("Yaklaşan", upcoming)}
-        ${section("Sonuç girilecek", waiting)}
-        ${section("Geçmiş", past)}
-        ${!exams.length ? `<div class="empty">${ICONS.exam}<b>Henüz sınav yok</b></div>` : ""}
-      </div>`;
+      ${isCoach() ? `<div class="tools"><select data-change="exam-student" aria-label="Öğrenci">${options([["", "Tüm öğrenciler"], ...db.students.map((s) => [s.id, s.name])], ui.examStudent)}</select><button class="btn" data-act="assign-exam">Sınav ata</button></div>` : ""}
+      <div class="rows">${list.map((e) => `
+        <button data-act="open-exam" data-id="${e.id}">
+          <span class="date">${day(parseIso(e.date))}</span>
+          <span class="what"><span class="name">${esc(e.name)}</span>${isCoach() ? `<span class="sub">${esc(student(e.studentId).name)}</span>` : ""}</span>
+          <span class="value">${value(e)}</span>
+        </button>`).join("") || '<p class="muted">Sınav yok.</p>'}</div>`;
   };
 
-  const openExam = (examId) => {
-    const e = db.exams.find((x) => x.id === examId);
-    const d = parseIso(e.date);
-    const st = student(e.studentId);
-    const sub = `${esc(e.kind)} · ${fmtDay(d, { day: "numeric", month: "long", year: "numeric" })}${session.role === "coach" ? ` · ${esc(st.name)}` : ""}`;
-    const canEnter = session.role === "student" && !e.results && e.date <= iso(new Date());
-
-    if (!e.results && !canEnter) {
-      openSheet(`${sheetHead(esc(e.name), sub)}<div class="sheet-body"><div class="empty">${ICONS.exam}<b>Sonuç henüz girilmedi</b><span>${e.date > iso(new Date()) ? "Sınav günü gelince öğrenci sonuçlarını ve metakognitif puanlarını girer." : "Öğrencinin sonuç girmesi bekleniyor."}</span></div></div>`);
+  const openExam = (id) => {
+    const e = db.exams.find((x) => x.id === id);
+    const when = `${day(parseIso(e.date), "long")}${isCoach() ? `, ${esc(student(e.studentId).name)}` : ""}`;
+    if (e.results) {
+      openDialog(esc(e.name), when, `<div><table>
+        <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
+        <tbody>${e.results.map((r) => `<tr><th>${esc(r.subject)}</th><td>${r.d}</td><td>${r.y}</td><td>${r.b}</td><td>${num(net(r.d, r.y, trackOf(e.studentId)))}</td></tr>`).join("")}
+        <tr><th>Toplam</th><td></td><td></td><td></td><td>${num(examNet(e))}</td></tr></tbody></table>
+        ${e.counts ? levelTable(e.counts) : ""}</div>`);
       return;
     }
-    if (canEnter) {
-      const subjects = e.kind === "TYT" ? ["Türkçe", "Sosyal", "Matematik", "Fen"] : ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"];
-      openSheet(`
-        <form data-form="exam" data-id="${e.id}" style="display:contents">
-          ${sheetHead(`${esc(e.name)} · sonuç gir`, sub)}
-          <div class="sheet-body">
-            <div class="table-wrap card"><table><thead><tr><th>Ders</th><th class="r">D</th><th class="r">Y</th><th class="r">B</th></tr></thead><tbody>
-              ${subjects.map((s, i) => `<tr><td>${esc(s)}<input type="hidden" name="s${i}" value="${esc(s)}"></td>${["d", "y", "b"].map((k) => `<td class="r"><input class="input" style="width:64px;min-height:34px;text-align:right" type="number" inputmode="numeric" min="0" name="${k}${i}" value="0"></td>`).join("")}</tr>`).join("")}
-            </tbody></table></div>
-            <div class="field"><span>Metakognitif puan: soruları ne kadar emin işaretledin?</span>${metaInput(emptyCounts(), 0)}</div>
-          </div>
-          <div class="sheet-foot"><button class="btn" type="button" data-act="sheet-close">Vazgeç</button><button class="btn btn-primary" type="submit">Kaydet</button></div>
-        </form>`);
+    if (isCoach() || e.date > todayIso()) {
+      openDialog(esc(e.name), when, `<p>${e.date > todayIso() ? "Sonuç, sınav günü girilebilir." : "Öğrenci sonucu henüz girmedi."}</p>`);
       return;
     }
-
-    const rows = e.results.map((r) => `<tr><td>${esc(r.subject)}</td><td class="r">${r.d}</td><td class="r">${r.y}</td><td class="r">${r.b}</td><td class="r"><b>${fmtNet(net(r.d, r.y))}</b></td></tr>`).join("");
-    const sum = e.results.reduce((a, r) => ({ d: a.d + r.d, y: a.y + r.y, b: a.b + r.b }), { d: 0, y: 0, b: 0 });
-    openSheet(`
-      ${sheetHead(esc(e.name), sub)}
-      <div class="sheet-body">
-        <div class="card"><div class="table-wrap"><table>
-          <thead><tr><th>Ders</th><th class="r">D</th><th class="r">Y</th><th class="r">B</th><th class="r">Net</th></tr></thead>
-          <tbody>${rows}<tr><td><b>Toplam</b></td><td class="r">${sum.d}</td><td class="r">${sum.y}</td><td class="r">${sum.b}</td><td class="r"><b>${fmtNet(examNet(e))}</b></td></tr></tbody>
-        </table></div></div>
-        ${e.counts ? `<div class="card"><div class="card-head"><h3>Metakognitif dağılım</h3></div>${metaTable(e.counts)}</div>${insights(e.counts)}` : ""}
-      </div>`);
+    const subjects = EXAM_SUBJECTS[e.kind] || db.subjects[trackOf(e.studentId)];
+    openDialog(esc(e.name), when, `
+      <div><table class="entry"><thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th></tr></thead>
+        <tbody>${subjects.map((s, i) => `<tr data-subject="${esc(s)}"><th>${esc(s)}</th>${[["d", "doğru"], ["y", "yanlış"], ["b", "boş"]].map(([k, l]) => `<td>${countField(k + i, 0, `${esc(s)}, ${l}`)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      ${countsTable(noCounts())}</div>
+      <p class="error" role="alert"></p>
+      <div class="actions"><button class="btn primary">Kaydet</button></div>`, "exam", id);
   };
 
-  const openAssignExam = () => {
-    const nextWeek = iso(addDays(new Date(), 7));
-    openSheet(`
-      <form data-form="assign-exam" style="display:contents">
-        ${sheetHead("Sınav ata", "Seçilen öğrencilerin Sınavlarım ekranına düşer")}
-        <div class="sheet-body">
-          <label class="field"><span>Sınav adı</span><input class="input" name="name" required placeholder="Örn. TYT Deneme 4" autofocus></label>
-          <div class="grid-2">
-            <label class="field"><span>Tür</span><select class="select" name="kind"><option>TYT</option><option>AYT</option><option>LGS</option><option>Konu tarama</option></select></label>
-            <label class="field"><span>Tarih</span><input class="input" type="date" name="date" value="${nextWeek}" required></label>
-          </div>
-          <div class="field"><span>Öğrenciler</span>
-            <div class="card">${db.students.map((s) => `<label class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" name="students" value="${s.id}" checked><span class="grow">${esc(s.name)}</span><span class="small muted">${esc(s.goal)}</span></label>`).join("")}</div>
-          </div>
-        </div>
-        <div class="sheet-foot"><button class="btn" type="button" data-act="sheet-close">Vazgeç</button><button class="btn btn-primary" type="submit">Ata</button></div>
-      </form>`);
-  };
+  const examForm = () => openDialog("Sınav ata", "", `
+    <label class="field"><span>Sınavın adı</span><input name="name" required maxlength="80"></label>
+    <div class="pair">
+      <label class="field"><span>Tür</span><select name="kind">${options(["TYT", "AYT", "LGS", "Konu tarama"].map((k) => [k, k]))}</select></label>
+      <label class="field"><span>Tarih</span><input type="date" name="date" required value="${iso(addDays(new Date(), 7))}"></label>
+    </div>
+    <fieldset><legend>Öğrenciler</legend>${db.students.map((s) => `<div class="choices"><label><input type="checkbox" name="students" value="${s.id}">${esc(s.name)}</label></div>`).join("")}</fieldset>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button class="btn primary">Ata</button></div>`, "assign-exam");
 
   // ---------- Sohbet ----------
 
-  const pageChat = () => {
-    const isCoach = session.role === "coach";
-    const sid = isCoach ? ui.chatWith : session.userId;
-    const myId = isCoach ? "c1" : session.userId;
+  const chatPage = () => {
+    const withId = isCoach() ? ui.talkWith : session.userId;
+    const people = isCoach() ? `<div class="people">${db.students.map((s) => {
+      const last = db.messages.filter((m) => m.studentId === s.id).at(-1);
+      const isNew = s.id !== withId && unread(s.id);
+      return `<button class="${isNew ? "new" : ""}" data-act="talk" data-id="${s.id}" aria-pressed="${s.id === withId}"><span class="name">${esc(s.name)}</span><span class="sub">${esc(last?.text || "")}</span></button>`;
+    }).join("")}</div>` : "";
+    if (!withId) return `${people}<div class="talk none"></div>`;
 
-    const threads = isCoach ? `
-      <div class="card thread-panel"><div class="card-head"><h2>Konuşmalar</h2></div><div class="thread-list" style="padding:6px">
-        ${db.students.map((s) => {
-          const last = db.messages.filter((m) => m.studentId === s.id).slice(-1)[0];
-          const unread = unreadFor("c1", s.id);
-          return `<button type="button" data-act="chat-open" data-id="${s.id}" aria-pressed="${sid === s.id}"><span class="avatar">${initials(s.name)}</span><div class="grow"><div>${esc(s.name)}</div><p>${last ? esc(last.text) : "Henüz mesaj yok"}</p></div>${unread ? `<span class="unread">${unread}</span>` : ""}</button>`;
-        }).join("")}
-      </div></div>` : "";
-
-    let thread = "";
-    if (sid) {
-      const other = isCoach ? student(sid) : db.coach;
-      let lastDay = "";
-      const msgs = db.messages.filter((m) => m.studentId === sid).map((m) => {
-        const day = new Date(m.at).toDateString();
-        const sep = day !== lastDay ? `<div class="chat-day">${fmtDay(new Date(m.at), { day: "numeric", month: "long", weekday: "long" })}</div>` : "";
-        lastDay = day;
-        return `${sep}<div class="msg ${m.from === myId ? "mine" : ""}">${esc(m.text)}<time>${fmtTime(m.at)}</time></div>`;
-      }).join("");
-      thread = `
-        <section class="chat">
-          <div class="chat-head">
-            ${isCoach ? `<button class="icon-btn back-btn" type="button" data-act="chat-back" aria-label="Konuşmalara dön">${ICONS.left}</button>` : ""}
-            <span class="avatar">${initials(other.name)}</span>
-            <div class="grow"><div>${esc(other.name)}</div><span class="small muted">${isCoach ? esc(other.goal) : esc(other.title)}</span></div>
-          </div>
-          <div class="chat-body" id="chat-body">${msgs || '<div class="chat-day">İlk mesajı sen yaz.</div>'}</div>
-          <form class="chat-form" data-form="chat" data-id="${sid}">
-            <input class="input" name="text" placeholder="Mesaj yaz…" autocomplete="off" aria-label="Mesaj">
-            <button class="btn btn-primary" type="submit" aria-label="Gönder">${ICONS.send}</button>
-          </form>
-        </section>`;
-      db.reads[myId] = Date.now();
-      saveDb();
-    } else if (isCoach) {
-      thread = `<section class="chat"><div></div><div class="empty" style="border:0;align-self:center">${ICONS.chat}<b>Bir konuşma seç</b></div><div></div></section>`;
-    }
-
-    return isCoach ? `<div class="chat-layout ${sid ? "has-thread" : ""}">${threads}${thread}</div>` : thread;
+    markRead(withId);
+    const me = isCoach() ? "c1" : session.userId;
+    let lastDay = "";
+    const lines = db.messages.filter((m) => m.studentId === withId).map((m) => {
+      const at = new Date(m.at);
+      const label = at.toDateString() === new Date().toDateString() ? "Bugün" : `${day(at, "long")} ${at.toLocaleDateString("tr-TR", { weekday: "long" })}`;
+      const when = label === lastDay ? "" : `<p class="when">${label}</p>`;
+      lastDay = label;
+      return `${when}<div class="said ${m.from === me ? "mine" : ""}">${esc(m.text)}<time>${at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</time></div>`;
+    }).join("");
+    return `${people}
+      <section class="talk" aria-label="Mesajlar">
+        ${isCoach() ? `<div class="week back"><button class="icon" data-act="talk-close" aria-label="Öğrenci listesine dön">${ICONS.left}</button>${esc(student(withId).name)}</div>` : ""}
+        <div class="log">${lines}</div>
+        <form data-form="message" data-id="${withId}"><input name="text" aria-label="Mesaj" placeholder="Mesaj" autocomplete="off" maxlength="2000"><button class="btn primary">Gönder</button></form>
+      </section>`;
   };
 
   // ---------- Profil ----------
 
-  const pageProfile = () => {
-    const user = me();
-    return `
-      <div class="stack" style="max-width:560px">
-        <div class="card card-pad row"><span class="avatar" style="width:48px;height:48px;font-size:16px">${initials(user.name)}</span><div class="grow"><h2>${esc(user.name)}</h2><p class="small muted">${session.role === "coach" ? esc(user.title) : `${esc(user.grade)} · ${esc(user.goal)}`}</p></div></div>
-        <div class="card">
-          <div class="card-head"><h2>Taslak ayarları</h2></div>
-          <div class="card-pad stack-sm">
-            <span class="small muted">Telefonda menü düzeni (bilgisayarda menü her zaman solda açık)</span>
-            ${navToggle()}
-          </div>
-        </div>
-        <div class="card profile-list">
-          <div><span class="grow">Demo verisini sıfırla</span><button class="btn btn-sm" type="button" data-act="reset">${ICONS.reset}Sıfırla</button></div>
-          <div><span class="grow">Çıkış yap</span><button class="btn btn-sm" type="button" data-act="logout">${ICONS.logout}Çıkış</button></div>
-        </div>
-      </div>`;
+  const profilePage = () => {
+    const user = isCoach() ? db.coach : student(session.userId);
+    return `<div class="settings">
+      <p class="muted">${isCoach() ? esc(user.title) : `${esc(user.grade)}, ${esc(user.goal)}`}</p>
+      ${navChoice()}
+      <div><button class="btn" data-act="logout">Çıkış yap</button></div>
+      <button class="link" data-act="reset">Örnek verileri sıfırla</button>
+    </div>`;
   };
 
   // ---------- Çizim ----------
 
   const render = () => {
-    const app = $("#app");
-    const scrollY = window.scrollY;
-    app.innerHTML = session ? renderShell() : renderLogin();
-    if (session) window.scrollTo(0, scrollY);
-    const chatBody = $("#chat-body");
-    if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+    $("#app").innerHTML = session ? shell() : loginPage();
+    const log = $(".log");
+    if (log) log.scrollTop = log.scrollHeight;
+  };
+  const commit = () => { save(); render(); };
+
+  let undo = null;
+  let toastTimer = 0;
+  const toast = (text, onUndo) => {
+    const box = $("#toast");
+    undo = onUndo || null;
+    box.innerHTML = `<span>${esc(text)}</span>${undo ? '<button data-act="undo">Geri al</button>' : ""}`;
+    box.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.remove("show"), undo ? 6000 : 3000);
   };
 
-  const setDrawer = (open) => {
-    const shell = $(".shell");
-    if (!shell) return;
-    shell.classList.toggle("drawer-open", open);
-    if (open) $("#sidebar a")?.focus();
+  const setLog = (id, log, text) => {
+    const before = db.logs[id];
+    const put = (value) => { if (value) db.logs[id] = value; else delete db.logs[id]; commit(); };
+    put(log);
+    toast(text, () => put(before));
   };
 
   // ---------- Eylemler ----------
 
-  const ensurePlan = (studentId, weekIso) => {
-    let plan = planFor(studentId, weekIso);
-    if (!plan) {
-      plan = { id: uid("p"), studentId, weekStart: weekIso, status: "draft", items: [] };
-      db.plans.push(plan);
-    }
-    return plan;
-  };
-
   const actions = {
-    "login-role": (el) => { ui.loginRole = el.dataset.role; render(); },
-    "nav-mode": (el) => { ui.nav = el.dataset.mode; localStorage.setItem(NAV_KEY, ui.nav); render(); },
-    "drawer-open": () => setDrawer(true),
-    "drawer-close": () => setDrawer(false),
-    go: (el) => { location.hash = `#/${el.dataset.to}`; },
+    "menu-open": () => { $(".shell").classList.add("menu-open"); $("#side a").focus(); },
+    "menu-close": () => $(".shell").classList.remove("menu-open"),
+    close: () => sheet.close(),
     logout: () => {
       session = null;
       sessionStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(SESSION_KEY);
-      location.hash = "";
+      history.replaceState(null, "", location.pathname);
       render();
     },
     reset: () => {
-      if (!confirm("Demo verisi ilk haline dönsün mü?")) return;
-      db = freshDb();
-      saveDb();
-      toast("Demo verisi sıfırlandı");
-      render();
+      if (!confirm("Yaptığın değişiklikler silinsin, örnek veriler geri gelsin mi?")) return;
+      db = window.KP_SEED.build(new Date());
+      ui.studentId = db.students[0].id;
+      ui.examStudent = "";
+      ui.talkWith = null;
+      if (!isCoach() && !student(session.userId)) { actions.logout(); save(); return; }
+      commit();
+      toast("Örnek veriler geri geldi");
     },
-    week: (el) => { ui.weekOffset += Number(el.dataset.d); ui.day = ui.weekOffset === 0 ? todayIdx() : 0; render(); },
+    "open-student": (el) => { ui.studentId = el.dataset.id; ui.week = 0; ui.day = todayIdx(); location.hash = "#/program"; },
+    "new-student": studentForm,
+    week: (el) => { ui.week += Number(el.dataset.by); ui.day = ui.week === 0 ? todayIdx() : 0; render(); },
     day: (el) => { ui.day = Number(el.dataset.day); render(); },
+    tick: (el) => {
+      const { item } = findItem(el.dataset.id);
+      if (db.logs[item.id] || hasQuestions(item)) openItem(item.id);
+      else setLog(item.id, { status: "done", counts: null, spent: item.minutes, note: "", at: Date.now() }, "Yapıldı");
+    },
     "open-item": (el) => openItem(el.dataset.id),
-    "edit-item": (el) => openItemEditor(el.dataset.id),
-    "add-item": (el) => openItemEditor(null, Number(el.dataset.day)),
-    "sheet-close": closeSheet,
-    "pick-status": (el) => {
-      const form = el.closest("form");
-      form.elements.status.value = el.dataset.status;
-      form.querySelectorAll('[data-act="pick-status"]').forEach((b) => b.setAttribute("aria-pressed", b === el));
-    },
-    step: (el) => {
-      const input = el.closest("form").elements[el.dataset.name];
-      input.value = Math.max(0, (parseInt(input.value, 10) || 0) + Number(el.dataset.d));
-      updateMetaSum();
-    },
     "clear-log": () => {
-      const id = $("#sheet-root form").dataset.id;
-      const prev = db.logs[id];
-      delete db.logs[id];
-      saveDb();
-      closeSheet();
-      render();
-      toast("Kayıt silindi", () => { db.logs[id] = prev; saveDb(); render(); });
+      const { id } = sheet.querySelector("form").dataset;
+      sheet.close();
+      setLog(id, null, "İşaret kaldırıldı");
+    },
+    "edit-item": (el) => itemForm(el.dataset.id),
+    "add-item": (el) => itemForm(null, { day: Number(el.dataset.day) }),
+    "plan-review": (el) => {
+      ui.week = 0;
+      itemForm(null, { day: todayIdx(), subject: el.dataset.subject, topic: el.dataset.topic, kind: "tekrar", target: null, minutes: 40 });
     },
     "delete-item": () => {
-      const id = $("#sheet-root form").dataset.id;
-      const { plan, item } = findItem(id);
-      const index = plan.items.indexOf(item);
-      plan.items.splice(index, 1);
-      saveDb();
-      closeSheet();
-      render();
-      toast("Görev silindi", () => { plan.items.splice(index, 0, item); saveDb(); render(); });
+      const { plan, item } = findItem(sheet.querySelector("form").dataset.id);
+      const at = plan.items.indexOf(item);
+      plan.items.splice(at, 1);
+      sheet.close();
+      commit();
+      toast("Görev silindi", () => { plan.items.splice(at, 0, item); commit(); });
     },
     publish: () => {
-      planFor(ui.studentId, weekStartIso(ui.weekOffset)).status = "published";
-      saveDb();
-      render();
-      toast(`${student(ui.studentId).name} artık bu programı görüyor`);
+      planOf(ui.studentId, weekIso(ui.week)).status = "published";
+      commit();
+      toast("Program yayınlandı");
     },
     unpublish: () => {
-      planFor(ui.studentId, weekStartIso(ui.weekOffset)).status = "draft";
-      saveDb();
-      render();
-      toast("Program taslağa alındı");
+      const plan = planOf(ui.studentId, weekIso(ui.week));
+      plan.status = "draft";
+      commit();
+      toast("Öğrenci bu haftayı artık görmüyor", () => { plan.status = "published"; commit(); });
     },
-    "new-plan": () => { ensurePlan(ui.studentId, weekStartIso(ui.weekOffset)); saveDb(); render(); },
     "copy-week": () => {
-      const prev = planFor(ui.studentId, weekStartIso(ui.weekOffset - 1));
-      if (!prev || !prev.items.length) { toast("Önceki haftada görev yok"); return; }
-      const plan = ensurePlan(ui.studentId, weekStartIso(ui.weekOffset));
-      const before = plan.items.slice();
-      plan.items.push(...prev.items.map((i) => ({ ...i, id: uid("i") })));
-      saveDb();
-      render();
-      toast(`${prev.items.length} görev kopyalandı`, () => { plan.items = before; saveDb(); render(); });
+      const from = planOf(ui.studentId, weekIso(ui.week - 1));
+      if (!from?.items.length) { toast("Önceki haftada görev yok"); return; }
+      const plan = ensurePlan(ui.studentId, weekIso(ui.week));
+      const before = plan.items;
+      plan.items = [...before, ...from.items.map((i) => ({ ...i, id: uid("i") }))];
+      commit();
+      toast(`${from.items.length} görev kopyalandı`, () => { plan.items = before; commit(); });
     },
-    "open-student": (el) => { ui.studentId = el.dataset.id; ui.weekOffset = 0; ui.day = todayIdx(); location.hash = "#/programlar"; },
-    "results-range": (el) => { ui.resultsRange = el.dataset.range; render(); },
-    "results-subject": (el) => { ui.resultsSubject = el.dataset.subject; render(); },
-    "results-open": (el) => { ui.resultsStudent = el.dataset.id; ui.resultsSubject = ""; render(); },
     "open-exam": (el) => openExam(el.dataset.id),
-    "assign-exam": openAssignExam,
-    "chat-open": (el) => { ui.chatWith = el.dataset.id; render(); },
-    "chat-back": () => { ui.chatWith = null; render(); },
-    invite: () => toast("Taslakta davet yok; gerçek sürümde öğrenciye kod gönderilecek"),
+    "assign-exam": examForm,
+    talk: (el) => { ui.talkWith = el.dataset.id; render(); },
+    "talk-close": () => { ui.talkWith = null; render(); },
     undo: () => {
-      const fn = toast.undo;
       $("#toast").classList.remove("show");
-      toast.undo = null;
-      if (fn) fn();
+      const run = undo;
+      undo = null;
+      run?.();
     },
   };
 
   const changes = {
-    "pick-student": (el) => { ui.studentId = el.value; render(); },
-    "results-student": (el) => { ui.resultsStudent = el.value; ui.resultsSubject = ""; render(); },
-    "exam-filter": (el) => { ui.examFilter = el.value; render(); },
+    nav: (el) => { ui.nav = el.value; localStorage.setItem(NAV_KEY, el.value); render(); },
+    "login-role": (el) => { ui.loginRole = el.value; render(); },
+    student: (el) => { ui.studentId = el.value; ui.subject = ""; render(); },
+    range: (el) => { ui.range = el.value; render(); },
+    subject: (el) => { ui.subject = el.value; render(); },
+    "exam-student": (el) => { ui.examStudent = el.value; render(); },
   };
 
   const forms = {
@@ -951,121 +669,107 @@
       session = { role: ui.loginRole, userId: form.elements.account.value };
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      ui.weekOffset = 0;
+      ui.week = 0;
       ui.day = todayIdx();
-      location.hash = `#/${NAV[session.role][0].id}`;
+      ui.subject = "";
+      history.replaceState(null, "", `#/${NAV[session.role][0][0]}`);
       render();
     },
+    student: (form) => {
+      const f = form.elements;
+      const added = { id: uid("s"), name: f.name.value.trim(), grade: f.grade.value, goal: f.goal.value, track: f.goal.value === "LGS" ? "lgs" : "yks" };
+      if (!added.name) return;
+      db.students.push(added);
+      ui.studentId = added.id;
+      sheet.close();
+      commit();
+      toast(`${added.name} eklendi`);
+    },
     log: (form) => {
-      const id = form.dataset.id;
-      const { item } = findItem(id);
-      const prev = db.logs[id];
-      const status = form.elements.status.value;
-      const hasQuestions = item.kind === "soru" || item.kind === "deneme";
-      const counts = hasQuestions && status !== "skipped" ? readCounts(form) : null;
-      if (counts && item.target && countTotal(counts) > item.target) {
-        toast(`Toplam ${countTotal(counts)} soru, hedef ${item.target}. Sayıları kontrol et.`);
-        return;
-      }
-      db.logs[id] = {
-        status,
-        counts: counts && countTotal(counts) ? counts : null,
-        spent: Math.max(0, parseInt(form.elements.spent.value, 10) || 0),
-        note: form.elements.note.value.trim(),
-        at: Date.now(),
-      };
-      saveDb();
-      closeSheet();
-      render();
-      toast(`${STATUS[status].label} olarak işaretlendi`, () => {
-        if (prev) db.logs[id] = prev; else delete db.logs[id];
-        saveDb();
-        render();
-      });
+      const f = form.elements;
+      const status = f.status.value;
+      const counts = f.c0 && status !== "skipped" ? readCounts(form) : null;
+      if (counts && !total(counts)) { showError("Çözdüğün soruları gir ya da “Yapmadım”ı seç."); return; }
+      sheet.close();
+      setLog(form.dataset.id, { status, counts, spent: status === "skipped" ? 0 : int(f.spent.value), note: f.note.value.trim(), at: Date.now() }, "Kaydedildi");
     },
     item: (form) => {
       const f = form.elements;
-      const target = parseInt(f.target.value, 10) || null;
-      const data = {
-        day: Number(f.day.value),
-        subject: f.subject.value,
-        topic: f.topic.value.trim(),
-        kind: f.kind.value,
-        minutes: Math.max(5, parseInt(f.minutes.value, 10) || 30),
-        target: f.kind.value === "soru" || f.kind.value === "deneme" ? target : null,
-        note: f.note.value.trim(),
+      const values = {
+        day: Number(f.day.value), subject: f.subject.value, topic: f.topic.value.trim(), kind: f.kind.value,
+        minutes: int(f.minutes.value), target: ["soru", "deneme"].includes(f.kind.value) ? int(f.target.value) || null : null, note: f.note.value.trim(),
       };
-      if (form.dataset.id) {
-        Object.assign(findItem(form.dataset.id).item, data);
-      } else {
-        ensurePlan(ui.studentId, weekStartIso(ui.weekOffset)).items.push({ id: uid("i"), ...data });
-      }
-      ui.day = data.day;
-      saveDb();
-      closeSheet();
-      render();
-      toast(form.dataset.id ? "Görev güncellendi" : "Görev eklendi");
+      if (!values.topic) return;
+      if (form.dataset.id) Object.assign(findItem(form.dataset.id).item, values);
+      else ensurePlan(ui.studentId, weekIso(ui.week)).items.push({ id: uid("i"), ...values });
+      ui.day = values.day;
+      sheet.close();
+      commit();
+      toast(form.dataset.id ? "Görev kaydedildi" : `${DAY_LONG[values.day]} gününe eklendi`);
     },
     exam: (form) => {
-      const e = db.exams.find((x) => x.id === form.dataset.id);
-      const f = form.elements;
-      const results = [];
-      for (let i = 0; f[`s${i}`]; i++) {
-        results.push({ subject: f[`s${i}`].value, d: +f[`d${i}`].value || 0, y: +f[`y${i}`].value || 0, b: +f[`b${i}`].value || 0 });
-      }
+      const v = (name) => int(form.elements[name].value);
+      const results = [...form.querySelectorAll("[data-subject]")].map((row, i) => ({ subject: row.dataset.subject, d: v(`d${i}`), y: v(`y${i}`), b: v(`b${i}`) }));
+      const sum = (k) => results.reduce((s, r) => s + r[k], 0);
       const counts = readCounts(form);
-      e.results = results;
-      e.counts = countTotal(counts) ? counts : null;
-      saveDb();
-      closeSheet();
-      render();
-      toast("Sınav sonucu kaydedildi");
+      if (!(sum("d") + sum("y") + sum("b"))) { showError("Ders sonuçlarını gir."); return; }
+      if (right(counts) !== sum("d") || wrong(counts) !== sum("y") || counts[0] !== sum("b")) {
+        showError(`Derslerin toplamı ${sum("d")} doğru, ${sum("y")} yanlış, ${sum("b")} boş. Alttaki toplam bununla aynı olmalı.`);
+        return;
+      }
+      Object.assign(db.exams.find((e) => e.id === form.dataset.id), { results, counts });
+      sheet.close();
+      commit();
+      toast("Sonuç kaydedildi");
     },
     "assign-exam": (form) => {
       const f = form.elements;
-      const ids = [...form.querySelectorAll('input[name="students"]:checked')].map((i) => i.value);
-      if (!ids.length) { toast("En az bir öğrenci seç"); return; }
-      ids.forEach((sid) => db.exams.push({ id: uid("e"), studentId: sid, name: f.name.value.trim(), kind: f.kind.value, date: f.date.value, results: null, counts: null }));
-      saveDb();
-      closeSheet();
-      render();
-      toast(`${ids.length} öğrenciye atandı`);
+      const ids = [...form.querySelectorAll("[name=students]:checked")].map((i) => i.value);
+      if (!ids.length) { showError("En az bir öğrenci seç."); return; }
+      ids.forEach((studentId) => db.exams.push({ id: uid("e"), studentId, name: f.name.value.trim(), kind: f.kind.value, date: f.date.value, results: null, counts: null }));
+      sheet.close();
+      commit();
+      toast("Sınav atandı");
     },
-    chat: (form) => {
+    message: (form) => {
       const text = form.elements.text.value.trim();
       if (!text) return;
-      db.messages.push({ id: uid("m"), studentId: form.dataset.id, from: session.role === "coach" ? "c1" : session.userId, text, at: Date.now() });
-      saveDb();
-      render();
-      $(".chat-form .input")?.focus();
+      db.messages.push({ id: uid("m"), studentId: form.dataset.id, from: isCoach() ? "c1" : session.userId, text, at: Date.now() });
+      commit();
+      $(".talk input").focus();
     },
   };
 
   document.addEventListener("click", (event) => {
+    if (event.target === sheet) { sheet.close(); return; }
     const el = event.target.closest("[data-act]");
-    if (!el || !actions[el.dataset.act]) return;
-    if (el.tagName === "A") event.preventDefault();
-    actions[el.dataset.act](el, event);
+    if (el) actions[el.dataset.act](el);
   });
   document.addEventListener("change", (event) => {
     const el = event.target.closest("[data-change]");
-    if (el && changes[el.dataset.change]) changes[el.dataset.change](el);
+    if (el) changes[el.dataset.change](el);
+    if (event.target.name === "status") $("#work").hidden = event.target.value === "skipped";
   });
-  document.addEventListener("input", (event) => {
-    if (event.target.closest(".meta-input")) updateMetaSum();
-  });
+  sheet.addEventListener("input", updateSum);
   document.addEventListener("submit", (event) => {
-    const form = event.target.closest("[data-form]");
-    if (!form || !forms[form.dataset.form]) return;
     event.preventDefault();
-    forms[form.dataset.form](form);
+    forms[event.target.dataset.form](event.target);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    if ($("#sheet-root").innerHTML) closeSheet();
-    else setDrawer(false);
+    if (event.key === "Escape" && session) actions["menu-close"]();
   });
-  window.addEventListener("hashchange", () => { closeSheet(); render(); });
+  window.addEventListener("hashchange", () => {
+    if (sheet.open) sheet.close();
+    $("#toast").classList.remove("show");
+    render();
+    window.scrollTo(0, 0);
+  });
+  // Öğrenci ve öğretmen iki ayrı sekmede açıkken değişiklik diğerine de düşer.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== DB_KEY || !event.newValue || sheet.open) return;
+    db = JSON.parse(event.newValue);
+    if (!document.activeElement?.closest(".talk form")) render();
+  });
 
   render();
 })();
