@@ -3,7 +3,6 @@
 (() => {
   const DB_KEY = "kp-demo-db-v1";
   const SESSION_KEY = "kp-demo-session";
-  const NAV_KEY = "kp-demo-nav";
   const { iso, mondayOf, addDays } = window.KP_SEED;
 
   const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -13,7 +12,6 @@
     exams: svg('<path d="M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3"/>'),
     chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
     students: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14c2.2.6 3.5 2.8 3.5 6"/>'),
-    menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
     left: svg('<path d="M15 5l-7 7 7 7"/>'),
     right: svg('<path d="M9 5l7 7-7 7"/>'),
@@ -91,7 +89,6 @@
   if (session && session.role !== "coach" && !db.students.some((s) => s.id === session.userId)) session = null;
 
   const ui = {
-    nav: localStorage.getItem(NAV_KEY) === "drawer" ? "drawer" : "tabs",
     loginRole: "student",
     week: 0,
     day: todayIdx(),
@@ -191,12 +188,6 @@
 
   // ---------- Giriş ve kabuk ----------
 
-  const navChoice = () => `
-    <fieldset><legend>Telefonda menü</legend><div class="choices">
-      <label><input type="radio" name="nav" value="tabs" data-change="nav" ${ui.nav === "tabs" ? "checked" : ""}>Altta sekmeler</label>
-      <label><input type="radio" name="nav" value="drawer" data-change="nav" ${ui.nav === "drawer" ? "checked" : ""}>Sol üstte menü</label>
-    </div></fieldset>`;
-
   const loginPage = () => {
     const accounts = ui.loginRole === "coach" ? [db.coach] : db.students;
     return `
@@ -209,7 +200,6 @@
           </div></fieldset>
           <label class="field"><span>Örnek hesap</span><select name="account">${options(accounts.map((a) => [a.id, a.name]))}</select></label>
           <button class="btn primary">Gir</button>
-          ${navChoice()}
         </form>
       </main>`;
   };
@@ -230,15 +220,13 @@
     const title = at === "profile" ? user.name : NAV[session.role].find(([id]) => id === at)[1];
     const talking = at === "chat" && isCoach() && ui.talkWith;
     return `
-      <div class="shell by-${ui.nav} ${at === "chat" ? "is-chat" : ""}">
-        <nav class="side" id="side" aria-label="Menü">
-          <div class="side-top"><span>Özelim <mark>Koçluk</mark></span><button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
+      <div class="shell ${at === "chat" ? "is-chat" : ""}">
+        <nav class="side" aria-label="Menü">
+          <div class="side-top"><span>Özelim <mark>Koçluk</mark></span></div>
           ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${id === "chat" && waiting ? `<span>${waiting} yeni</span>` : ""}</a>`).join("")}
           <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
         </nav>
-        <button class="shade" data-act="menu-close" aria-label="Menüyü kapat" tabindex="-1"></button>
         <header class="bar">
-          <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}</button>
           <h1>${esc(title)}</h1>
           <a class="me" href="#/profile" ${at === "profile" ? "hidden" : ""}>${esc(user.name.split(" ")[0])}</a>
         </header>
@@ -594,7 +582,6 @@
     const user = isCoach() ? db.coach : student(session.userId);
     return `<div class="settings panel">
       <p class="muted">${isCoach() ? esc(user.title) : `${esc(user.grade)}, ${esc(user.goal)}`}</p>
-      ${navChoice()}
       <div><button class="btn" data-act="logout">Çıkış yap</button></div>
       <button class="link" data-act="reset">Örnek verileri sıfırla</button>
     </div>`;
@@ -632,8 +619,6 @@
   // ---------- Eylemler ----------
 
   const actions = {
-    "menu-open": () => { $(".shell").classList.add("menu-open"); $("#side a").focus(); },
-    "menu-close": () => $(".shell").classList.remove("menu-open"),
     close: () => sheet.close(),
     logout: () => {
       session = null;
@@ -715,7 +700,6 @@
   };
 
   const changes = {
-    nav: (el) => { ui.nav = el.value; localStorage.setItem(NAV_KEY, el.value); render(); },
     "login-role": (el) => { ui.loginRole = el.value; render(); },
     student: (el) => { ui.studentId = el.value; ui.subject = ""; ui.only = ""; render(); },
     range: (el) => { ui.range = el.value; render(); },
@@ -853,9 +837,6 @@
   document.addEventListener("submit", (event) => {
     event.preventDefault();
     forms[event.target.dataset.form](event.target);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && session) actions["menu-close"]();
   });
   window.addEventListener("hashchange", () => {
     if (sheet.open) sheet.close();
