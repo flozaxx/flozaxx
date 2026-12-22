@@ -2,24 +2,7 @@
 
 // Demo verisi tarayıcıda üretilir; tarih ilk açılışın haftasına göre kurulur.
 window.KP_SEED = (() => {
-  const SUBJECTS = {
-    yks: ["Matematik", "Türkçe", "Fizik", "Kimya", "Biyoloji", "Tarih", "Coğrafya"],
-    lgs: ["Matematik", "Türkçe", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"],
-  };
-
-  const TOPICS = {
-    "Matematik": ["Fonksiyonlar", "Türev", "Logaritma", "Olasılık", "Diziler", "Üslü sayılar", "Problemler"],
-    "Türkçe": ["Paragrafta anlam", "Cümle türleri", "Yazım kuralları", "Sözcükte anlam"],
-    "Fizik": ["Elektrik akımı", "Newton'un hareket yasaları", "Dalgalar", "Optik"],
-    "Kimya": ["Mol kavramı", "Kimyasal tepkimeler", "Asit ve bazlar"],
-    "Biyoloji": ["Hücre bölünmeleri", "Kalıtım", "Ekosistem"],
-    "Tarih": ["Osmanlı kuruluş dönemi", "Kurtuluş Savaşı", "İlk Türk devletleri"],
-    "Coğrafya": ["İklim tipleri", "Nüfus", "Harita bilgisi"],
-    "Fen Bilimleri": ["Mevsimler ve iklim", "DNA ve genetik kod", "Basınç", "Madde ve endüstri"],
-    "İnkılap Tarihi": ["Milli uyanış", "Atatürkçülük"],
-    "İngilizce": ["Friendship", "Teen life", "Cooking"],
-    "Din Kültürü": ["Kader inancı", "Zekât ve sadaka"],
-  };
+  const CURRICULUM = window.KP_CURRICULUM;
 
   let seed = 7;
   const rand = () => {
@@ -45,11 +28,11 @@ window.KP_SEED = (() => {
     return d;
   };
 
-  // accuracy: [3, 2, 1] seviyelerinde doğru oranı; mix: [3, 2, 1, 0] dağılımı
+  // accuracy: [3, 2, 1] seviyelerinde doğru oranı; mix: [3, 2, 1, 0] dağılımı; ahead: kayıttan önce biten konu oranı; miss: giriş yapılmayan gün oranı
   const students = [
-    { id: "s1", name: "Ayşe Demir", grade: "12. sınıf", goal: "YKS sayısal", track: "yks", accuracy: [0.93, 0.62, 0.3], mix: [0.56, 0.24, 0.12, 0.08] },
-    { id: "s2", name: "Can Öztürk", grade: "8. sınıf", goal: "LGS", track: "lgs", accuracy: [0.74, 0.55, 0.28], mix: [0.68, 0.18, 0.1, 0.04] },
-    { id: "s3", name: "Zeynep Kaya", grade: "11. sınıf", goal: "YKS eşit ağırlık", track: "yks", accuracy: [0.96, 0.7, 0.35], mix: [0.42, 0.3, 0.16, 0.12] },
+    { id: "s1", name: "Ayşe Demir", grade: "12. sınıf", branch: "sayisal", accuracy: [0.93, 0.62, 0.3], mix: [0.56, 0.24, 0.12, 0.08], ahead: 0.12, miss: 0.04 },
+    { id: "s2", name: "Can Öztürk", grade: "8. sınıf", branch: "lgs", accuracy: [0.74, 0.55, 0.28], mix: [0.68, 0.18, 0.1, 0.04], ahead: 0.2, miss: 0.22 },
+    { id: "s3", name: "Zeynep Kaya", grade: "12. sınıf", branch: "esit", accuracy: [0.96, 0.7, 0.35], mix: [0.42, 0.3, 0.16, 0.12], ahead: 0.05, miss: 0.08 },
   ];
 
   const coach = { id: "c1", name: "Murat Yılmaz", title: "Matematik öğretmeni" };
@@ -86,88 +69,85 @@ window.KP_SEED = (() => {
 
   const build = (now) => {
     seed = 7;
-    const thisMonday = mondayOf(now);
-    const todayIndex = (now.getDay() + 6) % 7;
-    const plans = [];
-    const logs = {};
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const first = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    const entries = [];
+    const days = {};
+    const finished = {};
+    const reports = [];
     const exams = [];
-    let itemNo = 0;
 
-    const makeItem = (student, day) => {
-      const subject = pick(SUBJECTS[student.track]);
-      const kind = pick(["soru", "soru", "soru", "konu", "tekrar"]);
-      const target = kind === "soru" ? pick([20, 30, 40, 50]) : null;
-      return {
-        id: `i${++itemNo}`,
-        day,
-        subject,
-        topic: pick(TOPICS[subject]),
-        kind,
-        minutes: kind === "soru" ? target + pick([10, 20]) : pick([40, 50, 60]),
-        target,
-        note: rand() < 0.25 ? pick(["Önce konu özetine bak.", "Süre tutarak çöz.", "Yanlışlarını deftere yaz.", "Kitaptaki 3. testten devam."]) : "",
-      };
-    };
-
-    const logItem = (item, student, completed) => {
-      const status = completed ? (rand() < 0.85 ? "done" : "partial") : "skipped";
-      if (status === "skipped") {
-        logs[item.id] = { status, spent: 0, note: "", at: Date.now() };
-        return;
-      }
-      const solved = item.target ? (status === "done" ? item.target : Math.round(item.target * 0.6)) : 0;
-      logs[item.id] = {
-        status,
-        counts: item.target ? splitCounts(solved, student) : null,
-        spent: status === "done" ? item.minutes : Math.round(item.minutes * 0.6),
-        note: rand() < 0.2 ? pick(["Türev sorularında zorlandım.", "Son 5 soruya vakit yetmedi.", "Bu konu iyi oturdu."]) : "",
-        at: Date.now(),
-      };
-    };
+    const makeEntry = (student, date, subject, topic) =>
+      entries.push({ id: `n${entries.length + 1}`, studentId: student.id, date, subject, topic, counts: splitCounts(pick([20, 25, 30, 40, 40, 50, 60]), student) });
 
     students.forEach((student) => {
-      for (let offset = -2; offset <= 1; offset++) {
-        const weekStart = addDays(thisMonday, offset * 7);
-        const items = [];
-        for (let day = 0; day < 7; day++) {
-          const count = day === 6 ? 1 : 2 + Math.floor(rand() * 2);
-          for (let k = 0; k < count; k++) items.push(makeItem(student, day));
-        }
-        const published = offset <= 0;
-        plans.push({ id: `p-${student.id}-${iso(weekStart)}`, studentId: student.id, weekStart: iso(weekStart), status: published ? "published" : "draft", items });
+      const curriculum = CURRICULUM[student.branch];
+      const subjects = Object.keys(curriculum);
+      const done = finished[student.id] = {};
+      const at = {};
+      const visits = {};
+      subjects.forEach((s) => {
+        at[s] = Math.floor(curriculum[s].length * student.ahead * (0.6 + rand()));
+        curriculum[s].slice(0, at[s]).forEach((t) => { done[`${s}|${t}`] = iso(addDays(first, -10)); });
+      });
 
-        if (offset < 0) items.forEach((item) => logItem(item, student, rand() < 0.88));
-        if (offset === 0) items.filter((item) => item.day < todayIndex).forEach((item) => logItem(item, student, rand() < 0.9));
+      for (let date = first; date < today; date = addDays(date, 1)) {
+        const key = iso(date);
+        const chance = rand();
+        if (chance < student.miss) continue;
+        if (chance < student.miss + 0.05) { days[`${student.id}|${key}`] = { status: "off", note: "" }; continue; }
+        const count = 2 + Math.floor(rand() * 2);
+        const chosen = new Set();
+        while (chosen.size < count) chosen.add(pick(subjects));
+        chosen.forEach((s) => {
+          const topics = curriculum[s];
+          const topic = topics[at[s]] ?? pick(topics);
+          makeEntry(student, key, s, topic);
+          visits[s] = (visits[s] || 0) + 1;
+          if (at[s] < topics.length && visits[s] >= 4) {
+            done[`${s}|${topic}`] = key;
+            at[s]++;
+            visits[s] = 0;
+          }
+        });
+        days[`${student.id}|${key}`] = { status: "sent", note: rand() < 0.12 ? pick(["Son test zor geldi.", "Süre tutarak çözdüm.", "Bu konuyu bir daha dinlemem lazım."]) : "" };
       }
 
-      const examSubjects = student.track === "yks" ? ["Türkçe", "Sosyal", "Matematik", "Fen"] : ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"];
-      const examQuestions = student.track === "yks" ? [40, 20, 40, 20] : [20, 20, 20, 10, 10, 10];
-      const kind = student.track === "yks" ? "TYT" : "LGS";
-      [-20, -6].forEach((daysAgo, n) => {
+      const exam = student.branch === "lgs" ? "LGS" : "TYT";
+      const examSubjects = exam === "TYT" ? ["Türkçe", "Sosyal", "Matematik", "Fen"] : ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"];
+      const examQuestions = exam === "TYT" ? [40, 20, 40, 20] : [20, 20, 20, 10, 10, 10];
+      [-23, -9].forEach((daysAgo, n) => {
         const results = examSubjects.map((subject, k) => {
           const total = examQuestions[k];
           const blank = Math.round(total * (0.05 + rand() * 0.1));
           const d = Math.round((total - blank) * (0.62 + rand() * 0.25 + n * 0.04));
           return { subject, d, y: total - blank - d, b: blank };
         });
-        exams.push({
-          id: `e-${student.id}-${n}`,
-          studentId: student.id,
-          name: `${kind} Deneme ${n + 1}`,
-          kind,
-          date: iso(addDays(now, daysAgo)),
-          results,
-          counts: splitExam(results, student),
-        });
+        exams.push({ id: `e-${student.id}-${n}`, studentId: student.id, name: `${exam} Deneme ${n + 1}`, kind: exam, date: iso(addDays(now, daysAgo)), results, counts: splitExam(results, student) });
       });
-      [-1, 6].forEach((days, n) => {
-        exams.push({ id: `e-${student.id}-${n + 2}`, studentId: student.id, name: `${kind} Deneme ${n + 3}`, kind, date: iso(addDays(now, days)), results: null, counts: null });
+      [-1, 6].forEach((after, n) => {
+        exams.push({ id: `e-${student.id}-${n + 2}`, studentId: student.id, name: `${exam} Deneme ${n + 3}`, kind: exam, date: iso(addDays(now, after)), results: null, counts: null });
       });
+
+      // Geçen haftanın özeti bilerek boş bırakılır: koç gönderme adımını taslakta deneyebilsin.
+      const monday = mondayOf(now);
+      [-4, -3, -2].forEach((w) => reports.push({ studentId: student.id, sent: true, kind: "week", start: iso(addDays(monday, w * 7)), note: "Bu hafta düzenli çalıştı. Emin olup yanlış yaptığı soruları birlikte inceledik." }));
+      reports.push({ studentId: student.id, sent: true, kind: "month", start: iso(first), note: "Çalışma düzeni oturdu. Önümüzdeki ay deneme sayısını artıracağız." });
+      if (student.id !== "s1") reports.push({ studentId: student.id, sent: true, kind: "month", start: iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), note: "Geçen aya göre daha düzenli. Tekrarları aksatmamasını istiyorum." });
     });
+
+    // Bugün: biri girmeye başlamış, biri göndermiş, biri hiç girmemiş.
+    const key = iso(today);
+    const topicNow = (id, s) => CURRICULUM[students.find((x) => x.id === id).branch][s].find((t) => !finished[id][`${s}|${t}`]) || CURRICULUM[students.find((x) => x.id === id).branch][s][0];
+    makeEntry(students[0], key, "TYT Matematik", topicNow("s1", "TYT Matematik"));
+    makeEntry(students[0], key, "AYT Biyoloji", topicNow("s1", "AYT Biyoloji"));
+    makeEntry(students[2], key, "TYT Türkçe", topicNow("s3", "TYT Türkçe"));
+    makeEntry(students[2], key, "AYT Edebiyat", topicNow("s3", "AYT Edebiyat"));
+    days[`s3|${key}`] = { status: "sent", note: "Edebiyatta dönemleri karıştırıyorum." };
 
     const minutesAgo = (m) => Date.now() - m * 60000;
     const messages = [
-      { id: "m1", studentId: "s1", from: "c1", text: "Merhaba Ayşe, bu haftanın programını yayınladım. Emin olup yanlış yaptığın sorulara birlikte bakalım.", at: minutesAgo(60 * 26) },
+      { id: "m1", studentId: "s1", from: "c1", text: "Merhaba Ayşe, geçen haftaki girişlerine baktım. Emin olup yanlış yaptığın sorulara birlikte bakalım.", at: minutesAgo(60 * 26) },
       { id: "m2", studentId: "s1", from: "s1", text: "Tamam hocam. Perşembe akşamı uygun musunuz?", at: minutesAgo(60 * 25) },
       { id: "m3", studentId: "s1", from: "c1", text: "Perşembe 19.00 olur. Yanlışlarını not et, getir.", at: minutesAgo(60 * 24) },
       { id: "m4", studentId: "s2", from: "s2", text: "Hocam fen denemesinde süre yetmedi.", at: minutesAgo(180) },
@@ -175,13 +155,14 @@ window.KP_SEED = (() => {
     ];
 
     return {
-      version: 2,
-      createdWeek: iso(thisMonday),
+      version: 3,
+      createdWeek: iso(mondayOf(now)),
       coach,
-      students: students.map(({ id, name, grade, goal, track }) => ({ id, name, grade, goal, track })),
-      subjects: SUBJECTS,
-      plans,
-      logs,
+      students: students.map(({ id, name, grade, branch }) => ({ id, name, grade, branch })),
+      entries,
+      days,
+      finished,
+      reports,
       exams,
       messages,
       reads: { c1: minutesAgo(60 * 4), s1: minutesAgo(60 * 23), s2: 0, s3: Date.now() },
