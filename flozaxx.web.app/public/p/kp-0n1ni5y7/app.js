@@ -38,6 +38,13 @@
     LGS: ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"],
   };
 
+  // Sıra renk körlüğü ölçümüne göre seçildi; bkz. docs/STIL.md.
+  const SUBJECT_COLORS = {
+    "Matematik": "#2a6fc4", "Türkçe": "#cf5f12", "Fizik": "#0b8f86", "Fen Bilimleri": "#0b8f86", "Kimya": "#8257cf", "İnkılap Tarihi": "#8257cf",
+    "Biyoloji": "#b08300", "İngilizce": "#b08300", "Tarih": "#c93f6b", "Din Kültürü": "#c93f6b", "Coğrafya": "#4f8a1c",
+  };
+  const tone = (subject) => `--s:${SUBJECT_COLORS[subject] || "#5f646d"}`;
+
   const NAV = {
     student: [
       ["program", "Ders Programım", "Program"],
@@ -93,6 +100,8 @@
     subject: "",
     examStudent: "",
     talkWith: null,
+    only: "",
+    fresh: "",
   };
 
   // ---------- Hesaplar ----------
@@ -124,6 +133,10 @@
   };
   const hasQuestions = (item) => item.kind === "soru" || item.kind === "deneme";
   const isDone = (item) => ["done", "partial"].includes(db.logs[item.id]?.status);
+
+  const solved = (item) => { const c = db.logs[item.id]?.counts; return c ? total(c) : 0; };
+  const share = (a, b) => (b ? Math.min(100, Math.round((a / b) * 100)) : 0);
+  const questionSum = (items) => items.filter((i) => i.target).reduce((sum, i) => ({ done: sum.done + solved(i), all: sum.all + i.target }), { done: 0, all: 0 });
 
   const noCounts = () => ({ 3: { d: 0, y: 0 }, 2: { d: 0, y: 0 }, 1: { d: 0, y: 0 }, 0: 0 });
   const add = (a, b) => {
@@ -188,7 +201,7 @@
     const accounts = ui.loginRole === "coach" ? [db.coach] : db.students;
     return `
       <main class="login">
-        <h1>Özelim Koçluk</h1>
+        <h1>Özelim <mark>Koçluk</mark></h1>
         <form data-form="login">
           <fieldset><legend>Giriş</legend><div class="choices">
             <label><input type="radio" name="role" value="student" data-change="login-role" ${ui.loginRole === "student" ? "checked" : ""}>Öğrenci</label>
@@ -219,7 +232,7 @@
     return `
       <div class="shell by-${ui.nav} ${at === "chat" ? "is-chat" : ""}">
         <nav class="side" id="side" aria-label="Menü">
-          <div class="side-top">Özelim Koçluk<button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
+          <div class="side-top"><span>Özelim <mark>Koçluk</mark></span><button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
           ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${id === "chat" && waiting ? `<span>${waiting} yeni</span>` : ""}</a>`).join("")}
           <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
         </nav>
@@ -241,20 +254,23 @@
   // ---------- Öğrenciler ----------
 
   const studentsPage = () => `
-    <table class="wide">
+    <div class="panel wide"><table>
       <thead><tr><th>Öğrenci</th><th>Bu hafta yapılan</th><th class="extra">Çözdüğü soru</th><th class="extra">Net</th><th class="extra">Eminken doğruluk</th><th>Emin ama yanlış</th></tr></thead>
       <tbody>${db.students.map((s) => {
         const month = gather(s.id, "4", "");
         const plan = planOf(s.id, weekIso(0));
-        const week = plan?.status === "published" ? `${plan.items.filter(isDone).length} / ${plan.items.length}` : "yayında değil";
+        const week = plan?.status === "published" ? `<span class="week-strip" aria-hidden="true">${DAY_SHORT.map((d, i) => {
+          const tasks = plan.items.filter((t) => t.day === i);
+          return `<i title="${d}: ${tasks.filter(isDone).length}/${tasks.length}"><u style="height:${share(tasks.filter(isDone).length, tasks.length)}%"></u></i>`;
+        }).join("")}</span>${plan.items.filter(isDone).length}/${plan.items.length}` : "yayında değil";
         const sure = month.all[3];
         return `<tr>
           <th><button class="link" data-act="open-student" data-id="${s.id}">${esc(s.name)}</button><span class="sub">${esc(s.grade)}, ${esc(s.goal)}</span></th>
           <td>${week}</td><td class="extra">${total(month.all)}</td><td class="extra">${num(net(right(month.all), wrong(month.all), s.track))}</td>
-          <td class="extra">${percent(sure.d, sure.d + sure.y)}</td><td>${sure.y}</td></tr>`;
+          <td class="extra">${percent(sure.d, sure.d + sure.y)}</td><td class="${sure.d + sure.y && sure.d / (sure.d + sure.y) < 0.85 ? "wrong" : ""}">${sure.y}</td></tr>`;
       }).join("")}</tbody>
-    </table>
-    <p class="sub" style="margin:10px 0 16px">Soru sayıları son 4 haftadan.</p>
+    </table></div>
+    <p class="sub foot">Soru sayıları son 4 haftadan.</p>
     <button class="btn" data-act="new-student">Öğrenci ekle</button>`;
 
   const studentForm = () => openDialog("Öğrenci ekle", "", `
@@ -267,27 +283,39 @@
 
   // ---------- Program ----------
 
-  const outcome = (item) => {
+  const taskCard = (item) => {
     const log = db.logs[item.id];
-    if (!log) return "";
-    const word = { done: isCoach() ? "yapıldı" : "", partial: "yarım kaldı", skipped: "yapılmadı" }[log.status];
-    const score = log.counts ? `${right(log.counts)} doğru, ${wrong(log.counts)} yanlış, ${log.counts[0]} boş` : "";
-    const text = [word, score].filter(Boolean).join(", ");
-    return text ? `<span class="sub outcome">${text}</span>` : "";
+    const state = log?.status || "";
+    const c = log?.counts;
+    const pct = share(solved(item), item.target);
+    const kind = item.target ? "" : `${item.kind === "konu" ? "Konu" : KINDS[item.kind]}, `;
+    const progress = item.target
+      ? `<span class="count"><b>${solved(item)}/${item.target}</b><span>soru</span><em>%${pct}</em></span><span class="track"><i style="width:${pct}%"></i></span>`
+      : "";
+    const word = { partial: "Yarım kaldı", skipped: "Yapılmadı", done: isCoach() && !c ? "Yapıldı" : "" }[state];
+    const result = c ? `${right(c)} D  ${wrong(c)} Y  ${c[0]} B` : word;
+    return `
+      <article class="task ${state} ${ui.fresh === item.id ? "fresh" : ""} ${ui.only && ui.only !== item.subject ? "dim" : ""}" style="${tone(item.subject)}" data-task="${item.id}" ${isCoach() ? 'draggable="true"' : ""}>
+        <button class="task-open" data-act="${isCoach() ? "edit-item" : "open-item"}" data-id="${item.id}">
+          <span class="subject">${esc(item.subject)}</span>
+          <span class="topic">${esc(item.topic)}</span>
+          <span class="meta">${kind}${item.minutes}\u00a0dk</span>
+          ${progress}
+          ${result ? `<span class="result">${result}</span>` : ""}
+        </button>
+        ${isCoach() ? "" : `<button class="tick" data-act="tick" data-id="${item.id}" aria-label="${esc(item.topic)}: ${state ? STATUS[state] : "işaretle"}"><i>${state ? ICONS[state] : ""}</i></button>`}
+      </article>`;
   };
 
-  const taskRow = (item) => {
-    const status = db.logs[item.id]?.status;
-    const size = item.target ? `${item.target}\u00a0soru` : item.kind === "konu" ? "konu" : KINDS[item.kind].toLocaleLowerCase("tr-TR");
-    return `
-      <div class="task">
-        ${isCoach() ? "" : `<button class="tick" data-act="tick" data-id="${item.id}" aria-label="${esc(item.topic)}: ${status ? STATUS[status] : "işaretle"}"><i class="${status || ""}">${status ? ICONS[status] : ""}</i></button>`}
-        <button class="task-text" data-act="${isCoach() ? "edit-item" : "open-item"}" data-id="${item.id}">
-          <span class="topic">${esc(item.topic)}</span>
-          <span class="sub">${esc(item.subject)}, ${size}, ${item.minutes}\u00a0dk</span>
-          ${outcome(item)}
-        </button>
-      </div>`;
+  const subjectBar = (items) => {
+    const subjects = [...new Set(items.filter((i) => i.target).map((i) => i.subject))];
+    if (!subjects.length) return "";
+    return `<div class="by-subject" role="group" aria-label="Derslere göre bu hafta">${subjects.map((s) => {
+      const q = questionSum(items.filter((i) => i.subject === s));
+      return `<button style="${tone(s)}" data-act="only" data-subject="${esc(s)}" aria-pressed="${ui.only === s}">
+        <span class="subject">${esc(s)}</span><span class="count"><b>${q.done}/${q.all}</b><span>soru</span><em>%${share(q.done, q.all)}</em></span>
+        <span class="track"><i style="width:${share(q.done, q.all)}%"></i></span></button>`;
+    }).join("")}</div>`;
   };
 
   const programPage = () => {
@@ -307,7 +335,7 @@
           <button class="icon" data-act="week" data-by="-1" aria-label="Önceki hafta">${ICONS.left}</button><b>${span}</b>
           <button class="icon" data-act="week" data-by="1" aria-label="Sonraki hafta">${ICONS.right}</button>
         </div>
-        ${items.length ? `<span class="muted">${plan.status === "published" ? `${items.filter(isDone).length} / ${items.length} yapıldı` : "Taslak, öğrenci görmüyor"}</span>` : ""}
+        ${items.length ? `<span class="muted">${plan.status === "published" ? `${items.filter(isDone).length}/${items.length} görev, ${questionSum(items).done}/${questionSum(items).all} soru` : "Taslak, öğrenci görmüyor"}</span>` : ""}
         ${isCoach() ? `
           <button class="link push" data-act="copy-week">Önceki haftayı kopyala</button>
           ${plan?.status === "published"
@@ -318,13 +346,14 @@
     if (hidden) return `${tools}<p class="muted">Koçun bu haftanın programını henüz yayınlamadı.</p>`;
 
     return `${tools}
-      <div class="days">${DAY_SHORT.map((name, i) => `<button class="${isToday(i) ? "today" : ""}" data-act="day" data-day="${i}" aria-pressed="${ui.day === i}">${name}<b>${addDays(start, i).getDate()}</b></button>`).join("")}</div>
+      ${subjectBar(items)}
+      <div class="days">${DAY_SHORT.map((name, i) => `<button class="${isToday(i) ? "today" : ""}" data-act="day" data-day="${i}" aria-pressed="${ui.day === i}">${name}<b>${addDays(start, i).getDate()}</b><span class="track"><i style="width:${share(items.filter((t) => t.day === i && isDone(t)).length, items.filter((t) => t.day === i).length)}%"></i></span></button>`).join("")}</div>
       <div class="grid">${DAY_LONG.map((name, i) => {
         const tasks = items.filter((t) => t.day === i);
-        return `<section class="day ${ui.day === i ? "on" : ""} ${isToday(i) ? "today" : ""}" aria-label="${name}">
-          <span class="day-name">${name} ${addDays(start, i).getDate()}</span>
-          ${tasks.map(taskRow).join("") || (isCoach() ? "" : '<p class="muted">Görev yok.</p>')}
-          ${isCoach() ? `<button class="link" data-act="add-item" data-day="${i}">Görev ekle</button>` : ""}
+        return `<section class="day ${ui.day === i ? "on" : ""} ${isToday(i) ? "today" : ""}" data-day="${i}" aria-label="${name}">
+          <span class="day-name">${name}<b>${addDays(start, i).getDate()}</b></span>
+          ${tasks.map(taskCard).join("") || (isCoach() ? "" : '<p class="muted">Görev yok.</p>')}
+          ${isCoach() ? `<button class="add" data-act="add-item" data-day="${i}">+ Görev</button>` : ""}
         </section>`;
       }).join("")}</div>`;
   };
@@ -332,10 +361,12 @@
   // ---------- Pencere ----------
 
   const sheet = $("#sheet");
-  const openDialog = (title, sub, body, form, id = "") => {
+  const openDialog = (title, sub, body, form, id = "", subject = "") => {
     const top = `<div class="dialog-top"><div><h2>${title}</h2>${sub ? `<span class="sub">${sub}</span>` : ""}</div><button type="button" class="icon" data-act="close" aria-label="Kapat">${ICONS.close}</button></div>`;
     sheet.innerHTML = form ? `<form data-form="${form}" data-id="${id}">${top}${body}</form>` : `<div class="body">${top}${body}</div>`;
     sheet.setAttribute("aria-label", title);
+    sheet.className = subject ? "toned" : "";
+    sheet.style.cssText = subject ? tone(subject) : "";
     sheet.showModal();
     sheet.scrollTop = 0;
     updateSum();
@@ -343,15 +374,15 @@
 
   const countField = (name, value, label) => `<input type="number" inputmode="numeric" min="0" max="999" name="${name}" value="${value || ""}" placeholder="0" aria-label="${label}">`;
 
-  const countsTable = (c) => `
+  const countsTable = (c, target) => `
     <table class="entry">
       <thead><tr><th>Cevaplarken ne kadar emindin?</th><th>Doğru</th><th>Yanlış</th></tr></thead>
       <tbody>${LEVELS.map(([n, name, hint]) => `<tr>
-        <th><span class="n">${n}</span>${name}${hint ? `<span class="sub">${hint}</span>` : ""}</th>
+        <th><span class="n n${n}">${n}</span>${name}${hint ? `<span class="sub">${hint}</span>` : ""}</th>
         ${n ? `<td>${countField(`c${n}d`, c[n].d, `${name}, doğru`)}</td><td>${countField(`c${n}y`, c[n].y, `${name}, yanlış`)}</td>` : `<td colspan="2">${countField("c0", c[0], "Boş soru sayısı")}</td>`}
       </tr>`).join("")}</tbody>
     </table>
-    <p id="sum" aria-live="polite"></p>`;
+    <div id="sum" data-target="${target || ""}"><p aria-live="polite"></p>${target ? '<span class="track"><i></i></span>' : ""}</div>`;
 
   const readCounts = (form) => {
     const v = (name) => int(form.elements[name].value);
@@ -362,7 +393,15 @@
     const sum = $("#sum");
     if (!sum) return;
     const c = readCounts(sheet.querySelector("form"));
-    sum.textContent = total(c) ? `${total(c)} soru: ${right(c)} doğru, ${wrong(c)} yanlış, ${c[0]} boş` : "";
+    const target = int(sum.dataset.target);
+    const n = total(c);
+    const parts = n ? `, ${right(c)} doğru, ${wrong(c)} yanlış, ${c[0]} boş` : "";
+    sum.firstChild.textContent = target ? `${n}/${target} soru, %${share(n, target)}${parts}` : n ? `${n} soru${parts}` : "";
+    if (!target) return;
+    sum.querySelector("i").style.width = `${share(n, target)}%`;
+    // Hedefin altında kalan giriş "yarım" sayılır; öğrenci elle seçtiyse seçimi korunur.
+    const form = sheet.querySelector("form");
+    if (n && !form.dataset.chosen) form.elements.status.value = n < target ? "partial" : "done";
   };
 
   const showError = (text) => {
@@ -380,12 +419,13 @@
       ${item.note ? `<p class="note">${esc(item.note)}</p>` : ""}
       <div class="choices">${Object.entries(STATUS).map(([k, label]) => `<label><input type="radio" name="status" value="${k}" ${k === (log?.status || "done") ? "checked" : ""}>${label}</label>`).join("")}</div>
       <div id="work" ${log?.status === "skipped" ? "hidden" : ""}>
-        ${hasQuestions(item) ? `<div>${countsTable(log?.counts || noCounts())}</div>` : ""}
+        ${hasQuestions(item) ? `<div>${countsTable(log?.counts || noCounts(), item.target)}</div>` : ""}
         <label class="field" style="max-width:140px"><span>Süre (dk)</span><input type="number" inputmode="numeric" min="0" max="999" name="spent" value="${log?.spent || item.minutes}"></label>
       </div>
       <label class="field"><span>Koçuna not</span><textarea name="note" maxlength="1000">${esc(log?.note)}</textarea></label>
       <p class="error" role="alert"></p>
-      <div class="actions">${log ? '<button type="button" class="link" data-act="clear-log">İşareti kaldır</button>' : ""}<button class="btn primary">Kaydet</button></div>`, "log", id);
+      <div class="actions">${log ? '<button type="button" class="link" data-act="clear-log">İşareti kaldır</button>' : ""}<button class="btn primary">Kaydet</button></div>`, "log", id, item.subject);
+    if (log) sheet.querySelector("form").dataset.chosen = "1";
   };
 
   const itemForm = (id, preset) => {
@@ -410,15 +450,22 @@
 
   // ---------- Sonuçlar ----------
 
-  const levelTable = (c) => `
-    <table>
-      <thead><tr><th>Eminlik</th><th>Soru</th><th>Doğru</th><th>Yanlış</th><th>Doğruluk</th></tr></thead>
-      <tbody>${LEVELS.map(([n, name]) => {
-        if (!n) return `<tr><th>0 ${name}</th><td>${c[0]}</td><td></td><td></td><td></td></tr>`;
-        const { d, y } = c[n];
-        return `<tr><th>${n} ${name}</th><td>${d + y}</td><td>${d}</td><td class="${n === 3 && y ? "wrong" : ""}">${y}</td><td>${percent(d, d + y)}</td></tr>`;
-      }).join("")}</tbody>
-    </table>`;
+  const levelChart = (c) => {
+    const most = Math.max(...LEVELS.map(([n]) => (n ? c[n].d + c[n].y : c[0])), 1);
+    const bar = (cls, v) => (v ? `<i class="${cls}" style="width:${(v / most) * 100}%"></i>` : "");
+    return `<div class="levels">
+      ${LEVELS.map(([n, name]) => {
+        const [d, y] = n ? [c[n].d, c[n].y] : [0, 0];
+        return `<div class="level">
+          <span class="n n${n}">${n}</span><span class="name">${name}</span>
+          <span class="bars">${n ? bar("d", d) + bar("y", y) : bar("b", c[0])}</span>
+          <span class="nums">${n ? `${d} doğru, <span class="${n === 3 && y ? "wrong" : ""}">${y} yanlış</span>` : `${c[0]} soru`}</span>
+          <span class="acc">${n ? percent(d, d + y) : ""}</span>
+        </div>`;
+      }).join("")}
+      <p class="key"><span><i class="d"></i>Doğru</span><span><i class="y"></i>Yanlış</span><span><i class="b"></i>Boş</span></p>
+    </div>`;
+  };
 
   const resultsPage = () => {
     const who = student(viewed());
@@ -431,18 +478,23 @@
       </div>`;
     if (!total(r.all)) return `${tools}<p class="muted">Bu dönemde soru girişi yok.</p>`;
 
-    const topics = r.topics.slice(0, 8);
+    const topics = r.topics.slice(0, 6);
+    const subjects = Object.entries(r.subjects).sort((a, b) => total(b[1]) - total(a[1]));
     return `${tools}
-      <p class="summary">${total(r.all)} soru, net ${num(net(right(r.all), wrong(r.all), who.track))}. Verilen ${r.given} görevden ${r.done} tanesi yapıldı.</p>
-      ${levelTable(r.all)}
-      ${topics.length ? `<table>
-        <thead><tr><th>Emin olup yanlış yapılan konular</th><th>Yanlış</th>${isCoach() ? "<th></th>" : ""}</tr></thead>
-        <tbody>${topics.map((t) => `<tr><th>${esc(t.topic)}<span class="sub">${esc(t.subject)}</span></th><td>${t.y}</td>${isCoach() ? `<td><button class="link" style="min-height:0" data-act="plan-review" data-subject="${esc(t.subject)}" data-topic="${esc(t.topic)}">Tekrar ver</button></td>` : ""}</tr>`).join("")}</tbody>
-      </table>` : ""}
-      ${ui.subject ? "" : `<table>
-        <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
-        <tbody>${Object.entries(r.subjects).sort((a, b) => total(b[1]) - total(a[1])).map(([s, c]) => `<tr><th>${esc(s)}</th><td>${right(c)}</td><td>${wrong(c)}</td><td>${c[0]}</td><td>${num(net(right(c), wrong(c), who.track))}</td></tr>`).join("")}</tbody>
-      </table>`}`;
+      <div class="results">
+        <section class="panel">
+          <p class="hero"><b>${num(net(right(r.all), wrong(r.all), who.track))}</b> net<span>${total(r.all)} soruda ${right(r.all)} doğru, ${wrong(r.all)} yanlış</span></p>
+          ${levelChart(r.all)}
+        </section>
+        ${topics.length ? `<section class="panel"><table>
+          <thead><tr><th>Emin olup yanlış yapılan konular</th><th>Yanlış</th>${isCoach() ? "<th></th>" : ""}</tr></thead>
+          <tbody>${topics.map((t) => `<tr style="${tone(t.subject)}"><th>${esc(t.topic)}<span class="subject">${esc(t.subject)}</span></th><td>${t.y}</td>${isCoach() ? `<td><button class="link" data-act="plan-review" data-subject="${esc(t.subject)}" data-topic="${esc(t.topic)}">Tekrar ver</button></td>` : ""}</tr>`).join("")}</tbody>
+        </table></section>` : ""}
+        ${ui.subject ? "" : `<section class="panel"><table>
+          <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
+          <tbody>${subjects.map(([s, c]) => `<tr style="${tone(s)}"><th><span class="dot"></span>${esc(s)}</th><td>${right(c)}</td><td>${wrong(c)}</td><td>${c[0]}</td><td><b>${num(net(right(c), wrong(c), who.track))}</b></td></tr>`).join("")}</tbody>
+        </table></section>`}
+      </div>`;
   };
 
   // ---------- Sınavlar ----------
@@ -452,18 +504,22 @@
       .filter((e) => (isCoach() ? !ui.examStudent || e.studentId === ui.examStudent : e.studentId === session.userId))
       .sort((a, b) => b.date.localeCompare(a.date));
     const value = (e) => {
-      if (e.results) return `${num(examNet(e))} net`;
+      if (e.results) {
+        const before = db.exams.filter((x) => x.studentId === e.studentId && x.kind === e.kind && x.results && x.date < e.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+        const diff = before ? examNet(e) - examNet(before) : 0;
+        return `<b>${num(examNet(e))}</b> net${diff ? `<span class="sub">öncekine göre ${diff > 0 ? "+" : "−"}${num(Math.abs(diff))}</span>` : ""}`;
+      }
       if (e.date > todayIso()) {
         const days = Math.round((parseIso(e.date) - parseIso(todayIso())) / 864e5);
         return `<span class="muted">${days === 1 ? "yarın" : `${days} gün sonra`}</span>`;
       }
-      return isCoach() ? '<span class="muted">sonuç girilmedi</span>' : "Sonucu gir";
+      return isCoach() ? '<span class="muted">sonuç girilmedi</span>' : '<span class="cta">Sonucu gir</span>';
     };
     return `
       ${isCoach() ? `<div class="tools"><select data-change="exam-student" aria-label="Öğrenci">${options([["", "Tüm öğrenciler"], ...db.students.map((s) => [s.id, s.name])], ui.examStudent)}</select><button class="btn" data-act="assign-exam">Sınav ata</button></div>` : ""}
-      <div class="rows">${list.map((e) => `
+      <div class="rows panel">${list.map((e) => `
         <button data-act="open-exam" data-id="${e.id}">
-          <span class="date">${day(parseIso(e.date))}</span>
+          <span class="date"><b>${parseIso(e.date).getDate()}</b>${parseIso(e.date).toLocaleDateString("tr-TR", { month: "short" })}</span>
           <span class="what"><span class="name">${esc(e.name)}</span>${isCoach() ? `<span class="sub">${esc(student(e.studentId).name)}</span>` : ""}</span>
           <span class="value">${value(e)}</span>
         </button>`).join("") || '<p class="muted">Sınav yok.</p>'}</div>`;
@@ -477,7 +533,7 @@
         <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
         <tbody>${e.results.map((r) => `<tr><th>${esc(r.subject)}</th><td>${r.d}</td><td>${r.y}</td><td>${r.b}</td><td>${num(net(r.d, r.y, trackOf(e.studentId)))}</td></tr>`).join("")}
         <tr><th>Toplam</th><td></td><td></td><td></td><td>${num(examNet(e))}</td></tr></tbody></table>
-        ${e.counts ? levelTable(e.counts) : ""}</div>`);
+        ${e.counts ? levelChart(e.counts) : ""}</div>`);
       return;
     }
     if (isCoach() || e.date > todayIso()) {
@@ -536,7 +592,7 @@
 
   const profilePage = () => {
     const user = isCoach() ? db.coach : student(session.userId);
-    return `<div class="settings">
+    return `<div class="settings panel">
       <p class="muted">${isCoach() ? esc(user.title) : `${esc(user.grade)}, ${esc(user.goal)}`}</p>
       ${navChoice()}
       <div><button class="btn" data-act="logout">Çıkış yap</button></div>
@@ -567,7 +623,9 @@
   const setLog = (id, log, text) => {
     const before = db.logs[id];
     const put = (value) => { if (value) db.logs[id] = value; else delete db.logs[id]; commit(); };
+    ui.fresh = id;
     put(log);
+    ui.fresh = "";
     toast(text, () => put(before));
   };
 
@@ -596,13 +654,14 @@
     },
     "open-student": (el) => { ui.studentId = el.dataset.id; ui.week = 0; ui.day = todayIdx(); location.hash = "#/program"; },
     "new-student": studentForm,
-    week: (el) => { ui.week += Number(el.dataset.by); ui.day = ui.week === 0 ? todayIdx() : 0; render(); },
+    week: (el) => { ui.only = ""; ui.week += Number(el.dataset.by); ui.day = ui.week === 0 ? todayIdx() : 0; render(); },
     day: (el) => { ui.day = Number(el.dataset.day); render(); },
     tick: (el) => {
       const { item } = findItem(el.dataset.id);
       if (db.logs[item.id] || hasQuestions(item)) openItem(item.id);
       else setLog(item.id, { status: "done", counts: null, spent: item.minutes, note: "", at: Date.now() }, "Yapıldı");
     },
+    only: (el) => { ui.only = ui.only === el.dataset.subject ? "" : el.dataset.subject; render(); },
     "open-item": (el) => openItem(el.dataset.id),
     "clear-log": () => {
       const { id } = sheet.querySelector("form").dataset;
@@ -658,7 +717,7 @@
   const changes = {
     nav: (el) => { ui.nav = el.value; localStorage.setItem(NAV_KEY, el.value); render(); },
     "login-role": (el) => { ui.loginRole = el.value; render(); },
-    student: (el) => { ui.studentId = el.value; ui.subject = ""; render(); },
+    student: (el) => { ui.studentId = el.value; ui.subject = ""; ui.only = ""; render(); },
     range: (el) => { ui.range = el.value; render(); },
     subject: (el) => { ui.subject = el.value; render(); },
     "exam-student": (el) => { ui.examStudent = el.value; render(); },
@@ -672,6 +731,7 @@
       ui.week = 0;
       ui.day = todayIdx();
       ui.subject = "";
+      ui.only = "";
       history.replaceState(null, "", `#/${NAV[session.role][0][0]}`);
       render();
     },
@@ -748,9 +808,48 @@
   document.addEventListener("change", (event) => {
     const el = event.target.closest("[data-change]");
     if (el) changes[el.dataset.change](el);
+    if (event.target.name === "status") event.target.form.dataset.chosen = "1";
     if (event.target.name === "status") $("#work").hidden = event.target.value === "skipped";
   });
-  sheet.addEventListener("input", updateSum);
+  sheet.addEventListener("input", (event) => {
+    if (event.target.type !== "number") return;
+    // Sayı değişince durum yeniden sayıdan çıkarılır.
+    if (/^c\d/.test(event.target.name)) delete event.target.form.dataset.chosen;
+    updateSum();
+  });
+  // Öğretmen görevi başka güne sürükler; telefonda aynı iş görev formundaki "Gün" alanıyla yapılır.
+  let dragged = "";
+  const dayUnder = (event) => dragged && event.target.closest?.(".day[data-day]");
+  document.addEventListener("dragstart", (event) => {
+    const card = event.target.closest?.("[draggable=true]");
+    if (!card) return;
+    dragged = card.dataset.task;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", dragged);
+    card.classList.add("dragging");
+  });
+  document.addEventListener("dragover", (event) => {
+    const target = dayUnder(event);
+    document.querySelectorAll(".day.drop").forEach((d) => d !== target && d.classList.remove("drop"));
+    if (!target) return;
+    event.preventDefault();
+    target.classList.add("drop");
+  });
+  document.addEventListener("drop", (event) => {
+    const target = dayUnder(event);
+    if (!target) return;
+    event.preventDefault();
+    const { item } = findItem(dragged);
+    const from = item.day;
+    item.day = Number(target.dataset.day);
+    if (item.day === from) return;
+    commit();
+    toast(`${DAY_LONG[item.day]} gününe taşındı`, () => { item.day = from; commit(); });
+  });
+  document.addEventListener("dragend", () => {
+    dragged = "";
+    document.querySelectorAll(".dragging, .drop").forEach((el) => el.classList.remove("dragging", "drop"));
+  });
   document.addEventListener("submit", (event) => {
     event.preventDefault();
     forms[event.target.dataset.form](event.target);
