@@ -20,6 +20,9 @@
     skipped: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
   };
 
+  // Sayfa adresi sonunda "/" olmadan açılsa da logo bulunsun diye betiğin yerinden çözülür.
+  const LOGO = new URL("logo.svg", document.currentScript.src).pathname;
+
   const LEVELS = [
     [3, "Eminim", ""],
     [2, "Şüpheliyim", "iki şık arasında kaldım"],
@@ -192,8 +195,8 @@
     const accounts = ui.loginRole === "coach" ? [db.coach] : db.students;
     return `
       <main class="login">
-        <h1>Özelim <mark>Koçluk</mark></h1>
         <form data-form="login">
+          <h1><img src="${LOGO}" width="812" height="306" alt="Özelim Eğitim Danışmanlığı"></h1>
           <fieldset><legend>Giriş</legend><div class="choices">
             <label><input type="radio" name="role" value="student" data-change="login-role" ${ui.loginRole === "student" ? "checked" : ""}>Öğrenci</label>
             <label><input type="radio" name="role" value="coach" data-change="login-role" ${ui.loginRole === "coach" ? "checked" : ""}>Öğretmen</label>
@@ -222,8 +225,8 @@
     return `
       <div class="shell ${at === "chat" ? "is-chat" : ""}">
         <nav class="side" aria-label="Menü">
-          <div class="side-top"><span>Özelim <mark>Koçluk</mark></span></div>
-          ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${id === "chat" && waiting ? `<span>${waiting} yeni</span>` : ""}</a>`).join("")}
+          <img src="${LOGO}" width="812" height="306" alt="Özelim Eğitim Danışmanlığı">
+          ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${id === "chat" && waiting ? `<span class="badge" aria-label="${waiting} yeni mesaj">${waiting}</span>` : ""}</a>`).join("")}
           <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
         </nav>
         <header class="bar">
@@ -232,7 +235,7 @@
         </header>
         <main class="page ${talking ? "has-talk" : ""}">${page}</main>
         <nav class="tabs" aria-label="Sekmeler">
-          ${NAV[session.role].map(([id, , short]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}<span>${short}${id === "chat" && waiting ? ` (${waiting})` : ""}</span></a>`).join("")}
+          ${NAV[session.role].map(([id, , short]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}<span>${short}</span>${id === "chat" && waiting ? `<span class="badge" aria-label="${waiting} yeni mesaj">${waiting}</span>` : ""}</a>`).join("")}
         </nav>
       </div>`;
   };
