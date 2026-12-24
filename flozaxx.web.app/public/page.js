@@ -21,13 +21,13 @@ function listHtml(items, cls = "") {
 }
 
 function linkButtonsHtml(p) {
-  const download = p.download
-    ? `<a class="btn btn-primary" href="${downloadUrl(p)}">${UI_ICONS.download}İndir<span class="btn-note">${esc(p.download.platform)}</span></a>`
-    : "";
-  const links = p.links
-    .map((link, i) => `<a class="btn${!download && i === 0 ? " btn-primary" : ""}" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)}${UI_ICONS.external}</a>`)
+  const downloads = downloadsOf(p)
+    .map((d, i) => `<a class="btn${i === 0 ? " btn-primary" : ""}" href="${esc(d.url)}">${UI_ICONS.download}İndir<span class="btn-note">${esc(d.platform)}</span></a>`)
     .join("");
-  return download + links;
+  const links = p.links
+    .map((link, i) => `<a class="btn${!downloads && i === 0 ? " btn-primary" : ""}" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)}${UI_ICONS.external}</a>`)
+    .join("");
+  return downloads + links;
 }
 
 function factsCardHtml(p) {
@@ -66,6 +66,7 @@ function releaseHtml(r, { full }) {
 function projectView(p) {
   setMeta(p.name, `${p.name}: ${p.tagline}. ${p.summary}`);
 
+  const install = p.install?.length ? `<h2>Kurulum</h2><ol class="install-steps">${p.install.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "";
   const planned = p.planned?.length ? `<h2>Planlananlar</h2>${listHtml(p.planned, "feature-list-planned")}` : "";
   const resources = p.resources?.length
     ? `<h2>Ek kaynaklar</h2><div class="resources">${p.resources.map((r) => `
@@ -90,8 +91,9 @@ function projectView(p) {
         <p class="page-meta">${statusHtml(p)}<span>${esc(p.platforms.join(" · "))}</span></p>
       </div>
     </header>
-    ${p.links.length || p.download ? `<div class="page-actions">${linkButtonsHtml(p)}</div>` : ""}
+    ${p.links.length || downloadsOf(p).length ? `<div class="page-actions">${linkButtonsHtml(p)}</div>` : ""}
     <p class="page-summary">${esc(p.summary)}</p>
+    ${install}
     <h2>${featuresTitle}</h2>
     ${listHtml(p.features)}
     ${planned}
@@ -99,19 +101,28 @@ function projectView(p) {
     ${releases}`;
 
   side.innerHTML = `<div class="rail-inner">${factsCardHtml(p)}</div>`;
-  if (p.download) hideDownloadIfMissing(p);
+  if (downloadsOf(p).length) hideMissingDownloads(p);
+}
+
+// GitHub'daki release; hiç yoksa dosyasız sayılır. Okunamazsa (ağ hatası, saatlik istek sınırı) null döner.
+async function fetchRelease(p) {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${DOWNLOADS_REPO}/releases/tags/${encodeURIComponent(p.slug)}`);
+    if (res.status === 404) return { assets: [] };
+    if (res.ok) return await res.json();
+  } catch {
+    // Ağ hatası: aşağıda null döner.
+  }
+  return null;
 }
 
 // Dosya henüz yüklenmediyse "İndir" düğmesi GitHub'da 404'e gideceği için gizlenir.
-async function hideDownloadIfMissing(p) {
-  const btn = main.querySelector(`a[href="${downloadUrl(p)}"]`);
-  try {
-    const res = await fetch(`https://api.github.com/repos/${DOWNLOADS_REPO}/releases/tags/${encodeURIComponent(p.slug)}`);
-    // Yalnızca GitHub "yok" derse gizlenir; istek sınırı gibi hatalarda düğme kalır, bağlantı yine çalışır.
-    const missing = res.status === 404 || (res.ok && !(await res.json()).assets.some((a) => a.name === p.download.file));
-    if (missing) btn.remove();
-  } catch {
-    // Ağ hatası: düğme kalır.
+async function hideMissingDownloads(p) {
+  const release = await fetchRelease(p);
+  // Okunamadıysa düğme kalır, bağlantı yine çalışır.
+  if (!release) return;
+  for (const d of downloadsOf(p)) {
+    if (!release.assets.some((a) => a.name === d.file)) main.querySelector(`a[href="${d.url}"]`).remove();
   }
 }
 
@@ -149,23 +160,20 @@ function formatDate(iso) {
 }
 
 // Sürüm, boyut, tarih ve SHA-256 GitHub'daki release'ten okunur; böylece yeni dosya yüklemek sayfayı da günceller.
-async function fillDownloadCard(p) {
-  const card = document.getElementById(`dl-${p.slug}`);
+async function fillDownloadCards(p) {
+  const release = await fetchRelease(p);
+  for (const d of downloadsOf(p)) fillDownloadCard(p, d, release);
+}
+
+function fillDownloadCard(p, d, release) {
+  const card = document.getElementById(d.id);
   const info = card.querySelector(".dl-info");
-  let release;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${DOWNLOADS_REPO}/releases/tags/${encodeURIComponent(p.slug)}`);
-    if (res.status === 404) release = { assets: [] };
-    else if (res.ok) release = await res.json();
-  } catch {
-    // Ağ hatası: aşağıda bilgisiz kart gösterilir.
-  }
   // GitHub'a ulaşılamadıysa (ör. saatlik istek sınırı) dosyanın varlığı bilinemez; düğme kalır.
   if (!release) {
     info.textContent = "Dosya bilgileri şu an alınamadı; indirme bağlantısı çalışıyor.";
     return;
   }
-  const asset = release.assets.find((a) => a.name === p.download.file);
+  const asset = release.assets.find((a) => a.name === d.file);
   if (asset) {
     const sha = asset.digest?.startsWith("sha256:") ? asset.digest.slice(7) : null;
     info.innerHTML = `
@@ -184,7 +192,7 @@ async function fillDownloadCard(p) {
 
 function downloadView() {
   setMeta("İndirmeler", "flozaxx projelerinin indirilebilir dosyaları; her bağlantı doğrudan son sürümü indirir.");
-  const items = PROJECTS.filter((p) => p.download);
+  const items = PROJECTS.flatMap((p) => downloadsOf(p).map((d) => ({ p, d })));
   main.innerHTML = `
     <header class="page-head page-head-plain">
       <div>
@@ -192,20 +200,21 @@ function downloadView() {
         <p class="page-tagline">Düğmeye basınca dosya doğrudan iner; her zaman son sürüm.</p>
       </div>
     </header>
-    <div class="dl-list">${items.map((p) => `
-      <article class="dl-card" id="dl-${esc(p.slug)}">
+    <div class="dl-list">${items.map(({ p, d }) => `
+      <article class="dl-card" id="${esc(d.id)}">
         ${tileHtml(p)}
         <div class="dl-body">
           <h2><a href="${projectUrl(p)}">${esc(p.name)}</a>${statusHtml(p)}</h2>
           <p class="dl-info">Bilgiler yükleniyor…</p>
+          ${d.note ? `<p class="dl-hint">${esc(d.note)}</p>` : ""}
         </div>
-        <a class="btn btn-primary" href="${downloadUrl(p)}">${UI_ICONS.download}İndir<span class="btn-note">${esc(p.download.platform)}</span></a>
+        <a class="btn btn-primary" href="${esc(d.url)}">${UI_ICONS.download}İndir<span class="btn-note">${esc(d.platform)}</span></a>
         <p class="dl-sha"></p>
       </article>`).join("")}
     </div>
-    <p class="dl-note">Android, Play Store dışından indirilen uygulamalar için “bilinmeyen kaynak” izni ister. Kurulumdan önce SHA-256 kodunu karşılaştırarak dosyanın değişmediğini doğrulayabilirsin. Kalıcı bağlantı: <code>flozaxx.com/&lt;proje&gt;/dllatest</code></p>`;
+    <p class="dl-note">Android, Play Store dışından indirilen uygulamalar için “bilinmeyen kaynak” izni ister. Kurulumdan önce SHA-256 kodunu karşılaştırarak dosyanın değişmediğini doğrulayabilirsin. Kalıcı bağlantı: <code>flozaxx.com/&lt;proje&gt;/dllatest</code>, bilgisayar dosyası için <code>…/dllatest/windows</code></p>`;
   side.hidden = true;
-  items.forEach(fillDownloadCard);
+  new Set(items.map(({ p }) => p)).forEach(fillDownloadCards);
   main.addEventListener("click", async (event) => {
     const btn = event.target.closest("[data-copy-sha]");
     if (!btn) return;

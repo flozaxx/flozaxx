@@ -8,6 +8,7 @@ const ICONS = {
   cube: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="m4 7.4 8 4.6 8-4.6M12 12v9.2"/><path d="m8 5.1 8 4.6M16 5.1 8 9.7"/></svg>',
   compass: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg>',
   power: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v7.5"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/></svg>',
+  pcnet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M8.5 20h7"/><path d="M12 7.3v5.9M9.4 10.7l2.6 2.6 2.6-2.6"/></svg>',
   globe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.5 5.3 3.5 8.5s-1.1 6-3.5 8.5c-2.4-2.5-3.5-5.3-3.5-8.5s1.1-6 3.5-8.5z"/></svg>',
 };
 
@@ -65,8 +66,12 @@ function projectUrl(p) {
 
 const DOWNLOADS_REPO = "flozaxx/downloads";
 
-function downloadUrl(p) {
-  return `/${p.slug}/dllatest`;
+// Projenin indirilebilir dosyaları. Bilgisayar dosyası varsa önce o gelir; adresler firebase.json'da yönlendirilir.
+function downloadsOf(p) {
+  const files = [];
+  if (p.desktop) files.push({ ...p.desktop, id: `dl-${p.slug}-windows`, url: `/${p.slug}/dllatest/windows` });
+  if (p.download) files.push({ ...p.download, id: `dl-${p.slug}`, url: `/${p.slug}/dllatest` });
+  return files;
 }
 
 function projectBySlug(slug) {

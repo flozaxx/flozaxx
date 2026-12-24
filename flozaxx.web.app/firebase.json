@@ -46,6 +46,11 @@
           "type": 301
         },
         {
+          "source": "/pcnet/dllatest/windows",
+          "destination": "https://github.com/flozaxx/downloads/releases/download/pcnet/PCNet-Kurulum.exe",
+          "type": 302
+        },
+        {
           "source": "/:slug/dllatest",
           "destination": "https://github.com/flozaxx/downloads/releases/download/:slug/:slug.apk",
           "type": 302

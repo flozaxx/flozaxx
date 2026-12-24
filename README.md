@@ -8,6 +8,7 @@ durumu ve bağlantıları tek sayfada: **[flozaxx.com](https://flozaxx.com)**
 | Proje | Ne işe yarar | Teknoloji | Durum |
 | --- | --- | --- | --- |
 | **[Noty](https://flozaxx.com/noty)** | Şifreli not ve şifre kasası. Her şey cihazda şifrelenir, sunucuya yalnızca şifreli veri gider. | Flutter · Firebase | Yayında (web + Android) |
+| **[PCNet](https://flozaxx.com/pcnet)** | Telefonla bilgisayar arasında USB kablosuyla iki yönlü dosya aktarımı. Aktarım için Wi-Fi gerekmez. | Kotlin · Jetpack Compose · C# · WPF | Yayında (Windows + Android) |
 | **[Sticker Studio](https://flozaxx.com/stickerstudio)** | Fotoğraf ve videolardan WhatsApp çıkartma paketleri. | Kotlin · Jetpack Compose | Geliştiriliyor |
 | **[PC Kontrol](https://flozaxx.com/pckontrol)** | Evdeki bilgisayarı telefondan yönetmek: kilitle, uyut, kapat, ekran görüntüsü al. Sırada Wake-on-LAN ile uzaktan açma var. | Kotlin · PowerShell | Geliştiriliyor |
 | **[Rubik Küpü Rehberi](https://flozaxx.com/rubik)** | Hiç çözmemişlikten körlemeye beş yöntem, formül kütüphanesi, serbest küp. Ek kaynak: [BLD Harf Küpü](https://flozaxx.com/p/bld/). | HTML/CSS/JS · three.js | Yayında |

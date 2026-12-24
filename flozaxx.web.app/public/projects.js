@@ -14,6 +14,10 @@
   download  : indirilebilir dosya { file, platform }; dosya github.com/flozaxx/downloads
               deposunda, etiketi slug olan release'te durur. flozaxx.com/<slug>/dllatest hep
               son dosyayı indirir (firebase.json'daki yönlendirme), /download sayfası listeler.
+              note: /download sayfasında dosyanın altında görünen kısa açıklama (isteğe bağlı)
+  desktop   : varsa bilgisayar dosyası, alanları download ile aynı. İndirme düğmelerinde önce gelir;
+              adresi flozaxx.com/<slug>/dllatest/windows, dosya adı firebase.json'da elle yönlendirilir.
+  install   : kurulum adımları (proje sayfasında numaralı "Kurulum" bölümü)
   changelog : sürüm geçmişi, en yeni en üstte: { version?, date, title?, items: [...] }
               proje sayfasında son 3 kayıt, <slug>/changelog sayfasında tamamı görünür
 
@@ -22,12 +26,13 @@
 */
 
 window.SITE = {
-  updated: "8 Kasım 2026",
+  updated: "24 Aralık 2026",
   now: [
     { project: "sticker-studio", text: "İlk sürüm üzerinde çalışıyorum: editör ve paket akışı." },
     { project: "noty", text: "1.12.1 yayında; telefonda ve web’de kullanılabilir." },
   ],
   updates: [
+    { date: "24 Ara 2026", project: "pcnet", text: "PCNet yayında: telefonla bilgisayar arasında USB kablosuyla dosya aktarımı." },
     { date: "8 Kas 2026", project: "flozaxx-web", text: "Site flozaxx.com’a taşındı; her projenin kendi sayfası ve sürüm geçmişi var." },
     { date: "7 Kas 2026", project: "flozaxx-web", text: "Site yenilendi: tüm projeler tek sayfada." },
     { date: "3 Kas 2026", project: "noty", text: "Noty 1.12: e-postayla erişim, erişim isteği, “Notlarıma ekle”." },
@@ -122,6 +127,45 @@ window.PROJECTS = [
       { version: "1.0", date: "7 Ekim 2026", title: "İlk sürüm", items: [
         "Google ile giriş; her şey cihazda şifrelenir, web ve Android’de çalışır.",
         "PIN, desen ya da şifre kilidi; ekran görüntüsü koruması.",
+      ] },
+    ],
+  },
+  {
+    id: "pcnet",
+    slug: "pcnet",
+    name: "PCNet",
+    tagline: "Telefonla bilgisayar arasında USB kablosuyla dosya aktarımı",
+    kind: "app",
+    status: "live",
+    icon: "pcnet",
+    color: "linear-gradient(180deg, #4D8DFF, #1F5BE6)",
+    platforms: ["Windows", "Android"],
+    tech: ["Kotlin", "Jetpack Compose", "C#", "WPF"],
+    version: "1.2.3",
+    started: "Aralık 2026",
+    summary:
+      "Telefondaki fotoğrafları ve dosyaları bilgisayara, bilgisayardakileri telefona kabloyla geçirmek için yaptım. Telefonda Paylaş deyip PCNet’i seçmek yeter; ters yönde dosyayı bilgisayardaki pencereye sürüklersin. Aktarım için Wi-Fi gerekmez.",
+    install: [
+      "Önce bilgisayara kurulur: PCNet-Kurulum.exe dosyasını indirip aç. Windows 10 (1809) ve sonrasında çalışır. Dosya imzasız olduğu için “Windows bilgisayarınızı korudu” uyarısı çıkabilir; Ek bilgi › Yine de çalıştır ile devam edersin.",
+      "Telefonu USB kablosuyla bilgisayara tak. Bir kez USB hata ayıklamayı açman gerekir; PCNet penceresi bunu adım adım anlatır. Telefonda Android 13 ve sonrası gerekir.",
+      "Pencerede çıkan “Telefona kur” düğmesine bas. Telefondaki uygulamayı bilgisayardaki PCNet kurar, APK’yı ayrıca indirmen gerekmez.",
+    ],
+    features: [
+      "Telefondan bilgisayara: Paylaş › PCNet ile dosyalar, metinler ve bağlantılar",
+      "Bilgisayardan telefona: dosyayı pencereye sürükle ya da Ctrl+V ile yapıştır; panodaki ekran görüntüsü de olur",
+      "Fotoğraf ve videolar telefonun galerisindeki PCNet albümüne, diğer dosyalar İndirilenler › PCNet klasörüne gider",
+      "Telefon takılı değilse dosyalar bekler, takınca kendiliğinden gider",
+      "Telefonda gelenleri ve gönderilenleri gösteren galeri; oradan da dosya gönderilir, gelenler açılır, paylaşılır ya da silinir",
+      "Yeni sürüm çıkınca haber verir, kendini günceller",
+    ],
+    links: [],
+    desktop: { file: "PCNet-Kurulum.exe", platform: "Windows", note: "Önce bunu bilgisayara kur." },
+    download: { file: "pcnet.apk", platform: "Android", note: "Telefona bunu bilgisayardaki PCNet kurar; elle kurmak istersen buradan indir." },
+    changelog: [
+      { version: "1.2.3", date: "24 Aralık 2026", title: "Kendini güncelleme ve telefona kabloyla kurma", items: [
+        "PCNet artık kendini güncelliyor, yeni sürüm çıkınca haber veriyor.",
+        "Bilgisayardaki PCNet, telefona uygulamayı kabloyla kendisi kuruyor.",
+        "İlk kez kullananlar için telefonu bağlama anlatımı eklendi.",
       ] },
     ],
   },

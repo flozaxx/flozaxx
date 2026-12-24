@@ -1,8 +1,8 @@
 {
-  "basedOn": "2026-11-22T16:49:26.196815Z",
+  "basedOn": "2026-12-01T21:47:33.448019Z",
   "content": {
     "site": {
-      "updated": "2 Aralık 2026",
+      "updated": "24 Aralık 2026",
       "now": [
         {
           "project": "flozaxx-web",
@@ -14,6 +14,11 @@
         }
       ],
       "updates": [
+        {
+          "date": "24 Ara 2026",
+          "project": "pcnet",
+          "text": "PCNet yayında: telefonla bilgisayar arasında USB kablosuyla dosya aktarımı."
+        },
         {
           "date": "2 Ara 2026",
           "project": "noty",
@@ -447,6 +452,65 @@
             "items": [
               "Google ile giriş; her şey cihazda şifrelenir, web ve Android’de çalışır.",
               "PIN, desen ya da şifre kilidi; ekran görüntüsü koruması."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "pcnet",
+        "slug": "pcnet",
+        "name": "PCNet",
+        "tagline": "Telefonla bilgisayar arasında USB kablosuyla dosya aktarımı",
+        "kind": "app",
+        "status": "live",
+        "icon": "pcnet",
+        "color": "linear-gradient(180deg, #4D8DFF, #1F5BE6)",
+        "platforms": [
+          "Windows",
+          "Android"
+        ],
+        "tech": [
+          "Kotlin",
+          "Jetpack Compose",
+          "C#",
+          "WPF"
+        ],
+        "version": "1.2.3",
+        "started": "Aralık 2026",
+        "summary": "Telefondaki fotoğrafları ve dosyaları bilgisayara, bilgisayardakileri telefona kabloyla geçirmek için yaptım. Telefonda Paylaş deyip PCNet’i seçmek yeter; ters yönde dosyayı bilgisayardaki pencereye sürüklersin. Aktarım için Wi-Fi gerekmez.",
+        "install": [
+          "Önce bilgisayara kurulur: PCNet-Kurulum.exe dosyasını indirip aç. Windows 10 (1809) ve sonrasında çalışır. Dosya imzasız olduğu için “Windows bilgisayarınızı korudu” uyarısı çıkabilir; Ek bilgi › Yine de çalıştır ile devam edersin.",
+          "Telefonu USB kablosuyla bilgisayara tak. Bir kez USB hata ayıklamayı açman gerekir; PCNet penceresi bunu adım adım anlatır. Telefonda Android 13 ve sonrası gerekir.",
+          "Pencerede çıkan “Telefona kur” düğmesine bas. Telefondaki uygulamayı bilgisayardaki PCNet kurar, APK’yı ayrıca indirmen gerekmez."
+        ],
+        "features": [
+          "Telefondan bilgisayara: Paylaş › PCNet ile dosyalar, metinler ve bağlantılar",
+          "Bilgisayardan telefona: dosyayı pencereye sürükle ya da Ctrl+V ile yapıştır; panodaki ekran görüntüsü de olur",
+          "Fotoğraf ve videolar telefonun galerisindeki PCNet albümüne, diğer dosyalar İndirilenler › PCNet klasörüne gider",
+          "Telefon takılı değilse dosyalar bekler, takınca kendiliğinden gider",
+          "Telefonda gelenleri ve gönderilenleri gösteren galeri; oradan da dosya gönderilir, gelenler açılır, paylaşılır ya da silinir",
+          "Yeni sürüm çıkınca haber verir, kendini günceller"
+        ],
+        "links": [],
+        "desktop": {
+          "file": "PCNet-Kurulum.exe",
+          "platform": "Windows",
+          "note": "Önce bunu bilgisayara kur."
+        },
+        "download": {
+          "file": "pcnet.apk",
+          "platform": "Android",
+          "note": "Telefona bunu bilgisayardaki PCNet kurar; elle kurmak istersen buradan indir."
+        },
+        "changelog": [
+          {
+            "version": "1.2.3",
+            "date": "24 Aralık 2026",
+            "title": "Kendini güncelleme ve telefona kabloyla kurma",
+            "items": [
+              "PCNet artık kendini güncelliyor, yeni sürüm çıkınca haber veriyor.",
+              "Bilgisayardaki PCNet, telefona uygulamayı kabloyla kendisi kuruyor.",
+              "İlk kez kullananlar için telefonu bağlama anlatımı eklendi."
             ]
           }
         ]
