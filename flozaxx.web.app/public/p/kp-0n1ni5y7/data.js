@@ -67,6 +67,20 @@ window.KP_SEED = (() => {
     };
   };
 
+  // Sohbetteki örnek kartlar. Eski taslağı açık kalmış tarayıcıya da veriyi silmeden eklenir.
+  const addCards = (data) => {
+    if (data.version >= 4) return data;
+    const first = Math.min(...data.messages.map((m) => m.at));
+    const card = (id, studentId, from, value, minutes) => ({ id, studentId, from, text: "", card: value, at: first - minutes * 60000 });
+    const has = (id, done) => data.exams.some((e) => e.id === id && Boolean(e.results) === done);
+    if (has("e-s1-1", true)) data.messages.push(card("k1", "s1", "s1", { type: "result", id: "e-s1-1" }, 90));
+    if (has("e-s1-3", false)) data.messages.push(card("k2", "s1", "c1", { type: "exam", id: "e-s1-3" }, 40));
+    if (has("e-s2-1", true)) data.messages.push(card("k3", "s2", "s2", { type: "result", id: "e-s2-1" }, 80));
+    data.messages.sort((a, b) => a.at - b.at);
+    data.version = 4;
+    return data;
+  };
+
   const build = (now) => {
     seed = 7;
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -154,7 +168,7 @@ window.KP_SEED = (() => {
       { id: "m5", studentId: "s3", from: "c1", text: "Paragraf sorularında çok iyisin, böyle devam.", at: minutesAgo(60 * 50) },
     ];
 
-    return {
+    return addCards({
       version: 3,
       createdWeek: iso(mondayOf(now)),
       coach,
@@ -166,8 +180,8 @@ window.KP_SEED = (() => {
       exams,
       messages,
       reads: { c1: minutesAgo(60 * 4), s1: minutesAgo(60 * 23), s2: 0, s3: Date.now() },
-    };
+    });
   };
 
-  return { build, iso, mondayOf, addDays };
+  return { build, addCards, iso, mondayOf, addDays };
 })();

@@ -128,6 +128,7 @@ window.KP_REPORT = (() => {
   };
 
   const NAVY = [39, 52, 106];
+  const WHITE = [255, 255, 255];
   const RED = [200, 4, 14];
   const INK = [31, 33, 37];
   const MUTED = [95, 100, 109];
@@ -156,14 +157,14 @@ window.KP_REPORT = (() => {
     text(kind === "week" ? "Haftalık özet" : "Aylık özet", R, 40, 12, INK, "bold", { align: "right" });
     text(period, R, 46, 10, MUTED, "normal", { align: "right" });
 
-    doc.setFillColor(...SOFT).roundedRect(L, 52, R - L, 21, 2, 2, "F");
+    doc.setFillColor(...NAVY).roundedRect(L, 52, R - L, 21, 2, 2, "F");
     facts(r, kind).forEach(([value, name, sub], i) => {
       const x = L + 4 + i * 44.5;
-      text(value, x, 62, 18, NAVY, "bold");
+      text(value, x, 62, 18, WHITE, "bold");
       const w = doc.getTextWidth(value);
-      text(name, x + w + 1.5, 62, 9.5);
+      text(name, x + w + 1.5, 62, 9.5, WHITE);
       doc.setFontSize(7.8);
-      text(doc.splitTextToSize(sub, 41), x, 68, 7.8, MUTED);
+      text(doc.splitTextToSize(sub, 41), x, 68, 7.8, [204, 210, 230]);
     });
     doc.setFillColor(217, 220, 224).roundedRect(L, 77, R - L, 2.4, 1.2, 1.2, "F");
     if (r.curriculum.is) doc.setFillColor(...NAVY).roundedRect(L, 77, Math.max(2.4, ((R - L) * r.curriculum.is) / 100), 2.4, 1.2, 1.2, "F");
