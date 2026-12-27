@@ -3,7 +3,6 @@
 (() => {
   const DB_KEY = "kp-demo-db-v1";
   const SESSION_KEY = "kp-demo-session";
-  const NAV_KEY = "kp-demo-nav";
   const { iso, mondayOf, addDays } = window.KP_SEED;
   const CURRICULUM = window.KP_CURRICULUM;
   const REPORT = window.KP_REPORT;
@@ -107,7 +106,6 @@
     loginRole: "student",
     week: 0,
     day: todayIdx(),
-    nav: localStorage.getItem(NAV_KEY) === "drawer" ? "drawer" : "tabs",
     range: "month",
     subject: "",
     reportKind: "week",
@@ -172,12 +170,6 @@
 
   // ---------- Giriş ve kabuk ----------
 
-  const navChoice = () => `
-    <fieldset><legend>Telefonda menü</legend><div class="choices">
-      <label><input type="radio" name="nav" value="tabs" data-change="nav" ${ui.nav === "tabs" ? "checked" : ""}>Altta sekmeler</label>
-      <label><input type="radio" name="nav" value="drawer" data-change="nav" ${ui.nav === "drawer" ? "checked" : ""}>Sol üstte menü</label>
-    </div></fieldset>`;
-
   const branchFields = () => `
     <label class="field"><span>Ad soyad</span><input name="name" required maxlength="80" autocomplete="off"></label>
     <fieldset><legend>Sınav</legend><div class="choices">
@@ -209,7 +201,6 @@
           </div></fieldset>
           <label class="field"><span>Örnek hesap</span><select name="account" data-change="account">${options(accounts)}</select></label>
           <div id="signup"></div>
-          ${navChoice()}
           <button class="btn primary">Gir</button>
         </form>
       </main>`;
@@ -264,26 +255,22 @@
     const talking = at === "chat" && isCoach() && ui.talkWith;
     const badge = (id) => (id === "chat" && waiting ? `<span class="badge" aria-label="${waiting} yeni mesaj">${waiting}</span>` : "");
     return `
-      <div class="shell by-${ui.nav} ${at === "chat" ? "is-chat" : ""}">
+      <div class="shell ${at === "chat" ? "is-chat" : ""}">
         <button class="shade" data-act="menu-close" aria-label="Menüyü kapat" tabindex="-1"></button>
         <nav class="side" id="side" aria-label="Menü">
           <div class="side-top">${home}<button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
-          ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${badge(id)}</a>`).join("")}
+          ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}${label}${badge(id)}</a>`).join("")}
           <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
         </nav>
         <main class="page ${talking ? "has-talk" : ""}">
           <header class="head">
-            <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}</button>
+            <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}${badge("chat")}</button>
             ${head.back ? `<a class="icon back-link" href="${head.back[0]}" aria-label="${head.back[1]} sayfasına dön">${ICONS.left}</a>` : home}
             <div class="title"><h1>${esc(head.title)}</h1>${head.sub ? `<p>${esc(head.sub)}</p>` : ""}</div>
             ${head.disc || ""}
-            <a class="me" href="#/profile" aria-label="Profil, ${esc(user.name)}">${esc(user.name.split(" ").map((w) => w[0]).join("").slice(0, 2))}</a>
           </header>
           ${page}
         </main>
-        <nav class="tabs" aria-label="Sekmeler">
-          ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}<span>${label}</span>${badge(id)}</a>`).join("")}
-        </nav>
       </div>`;
   };
 
@@ -1060,7 +1047,6 @@
   // ---------- Profil ----------
 
   const profilePage = () => `<div class="settings panel">
-      ${navChoice()}
       <div><button class="btn" data-act="logout">Çıkış yap</button></div>
       <button class="link" data-act="reset">Örnek verileri sıfırla</button>
     </div>`;
@@ -1220,7 +1206,6 @@
 
   const changes = {
     "login-role": (el) => { ui.loginRole = el.value; render(); },
-    nav: (el) => { ui.nav = el.value; localStorage.setItem(NAV_KEY, el.value); if (session) render(); },
     account: (el) => { $("#signup").innerHTML = el.value === "new" ? branchFields() : ""; },
     "exam-type": (el) => { $("#branch").hidden = el.value === "lgs"; },
     "entry-subject": (el) => { const f = el.form.elements; f.topic.innerHTML = topicOptions(student(session.userId), el.value); if (f.finished) f.finished.checked = false; },
@@ -1398,6 +1383,8 @@
 
   document.addEventListener("click", (event) => {
     if (event.target === sheet) { sheet.close(); return; }
+    // Açık sayfanın adresine dokununca sayfa yenilenmez, menü elle kapanır.
+    if (event.target.closest(".side a")) $(".shell").classList.remove("menu-open");
     const el = event.target.closest("[data-act]");
     if (el) actions[el.dataset.act](el);
   });

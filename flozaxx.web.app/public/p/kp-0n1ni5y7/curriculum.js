@@ -6,13 +6,13 @@ window.KP_CURRICULUM = (() => {
     "Matematik": "Çarpanlar ve katlar|Üslü ifadeler|Kareköklü ifadeler|Veri analizi|Basit olayların olma olasılığı|Cebirsel ifadeler ve özdeşlikler|Doğrusal denklemler|Eşitsizlikler|Üçgenler|Eşlik ve benzerlik|Dönüşüm geometrisi|Geometrik cisimler",
     "Türkçe": "Sözcükte anlam|Cümlede anlam|Paragrafta anlam|Fiilimsiler|Cümlenin ögeleri|Fiilde çatı|Cümle türleri|Yazım kuralları|Noktalama işaretleri|Anlatım bozuklukları|Metin türleri ve söz sanatları|Sözel mantık",
     "Fen Bilimleri": "Mevsimler ve iklim|DNA ve genetik kod|Basınç|Periyodik sistem|Kimyasal tepkimeler|Asitler ve bazlar|Isı ve öz ısı|Basit makineler|Enerji dönüşümleri ve çevre bilimi|Elektrik yükleri ve elektrik enerjisi",
-    "İnkılap Tarihi": "Bir kahraman doğuyor|Milli uyanış|Ya istiklal ya ölüm|Atatürkçülük ve çağdaşlaşan Türkiye|Demokratikleşme çabaları|Atatürk dönemi dış politika|Atatürk'ün ölümü ve sonrası",
+    "İnkılap Tarihi": "Bir kahraman doğuyor|Milli uyanış|Genelgeler ve kongreler|Ya istiklal ya ölüm|Atatürkçülük ve çağdaşlaşan Türkiye|Demokratikleşme çabaları|Atatürk dönemi dış politika|Atatürk'ün ölümü ve sonrası",
     "İngilizce": "Friendship|Teen Life|In the Kitchen|On the Phone|The Internet|Adventures|Tourism|Chores|Science|Natural Forces",
-    "Din Kültürü": "Kader inancı|Zekât ve sadaka|Din ve hayat|Hz. Muhammed'in örnekliği|Kur'an-ı Kerim ve özellikleri",
+    "Din Kültürü": "Kader inancı|Ayetel Kürsi|Zekât ve sadaka|Din ve hayat|Hz. Muhammed'in örnekliği|Kur'an-ı Kerim ve özellikleri",
   };
 
   const TYT = {
-    "TYT Türkçe": "Sözcükte anlam|Cümlede anlam|Paragraf|Ses bilgisi|Yazım kuralları|Noktalama işaretleri|Sözcükte yapı|Sözcük türleri|Fiiller ve ek fiil|Fiilimsiler|Cümlenin ögeleri|Cümle türleri|Anlatım bozuklukları",
+    "TYT Türkçe": "Sözcükte anlam|Cümlede anlam|Paragraf|Ses bilgisi|Yazım kuralları|Noktalama işaretleri|Sözcükte yapı|Sözcük türleri|İsim ve sıfat tamlamaları|Fiiller ve ek fiil|Fiilimsiler|Cümlenin ögeleri|Cümle ögelerinde vurgu|Cümle ögelerinde ara söz|Fiilde çatı|Cümle türleri|Anlatım bozuklukları",
     "TYT Matematik": "Temel kavramlar|Sayı basamakları|Bölme ve bölünebilme|EBOB ve EKOK|Rasyonel sayılar|Basit eşitsizlikler|Mutlak değer|Üslü sayılar|Köklü sayılar|Çarpanlara ayırma|Oran ve orantı|Denklem çözme|Problemler|Mantık|Kümeler|Fonksiyonlar|Polinomlar|Permütasyon ve kombinasyon|Olasılık|Veri ve istatistik",
     "TYT Geometri": "Doğruda ve üçgende açılar|Özel üçgenler|Açıortay ve kenarortay|Üçgende alan ve benzerlik|Çokgenler ve dörtgenler|Özel dörtgenler|Çember ve daire|Katı cisimler|Analitik geometri",
     "TYT Fizik": "Fizik bilimine giriş|Madde ve özellikleri|Hareket ve kuvvet|İş, güç ve enerji|Isı, sıcaklık ve genleşme|Basınç|Kaldırma kuvveti|Elektrostatik|Elektrik akımı ve manyetizma|Dalgalar|Optik",
@@ -25,7 +25,7 @@ window.KP_CURRICULUM = (() => {
   };
 
   const AYT = {
-    "AYT Matematik": "Fonksiyonlarda uygulamalar|Polinomlar|İkinci dereceden denklemler|Parabol|Eşitsizlikler|Trigonometri|Logaritma|Diziler|Limit ve süreklilik|Türev|İntegral|Olasılık|Doğrunun ve çemberin analitiği",
+    "AYT Matematik": "Fonksiyonlarda uygulamalar|Polinomlar|İkinci dereceden denklemler|Parabol|Eşitsizlikler|Trigonometri|Logaritma|Diziler|Limit ve süreklilik|Türev|İntegral|Permütasyon|Kombinasyon|Binom|Olasılık|Doğrunun ve çemberin analitiği",
     "AYT Fizik": "Vektörler|Kuvvet, tork ve denge|Kütle merkezi|Newton'un hareket yasaları|Atışlar|İş ve enerji|İtme ve momentum|Elektrik alan ve potansiyel|Manyetizma ve indüksiyon|Çembersel hareket|Basit harmonik hareket|Dalga mekaniği|Atom fiziği ve radyoaktivite|Modern fizik",
     "AYT Kimya": "Modern atom teorisi|Gazlar|Sıvı çözeltiler ve çözünürlük|Tepkimelerde enerji|Tepkimelerde hız|Tepkimelerde denge|Asit baz dengesi|Çözünürlük dengesi|Kimya ve elektrik|Karbon kimyasına giriş|Organik bileşikler|Enerji kaynakları",
     "AYT Biyoloji": "Sinir sistemi|Endokrin sistem|Duyu organları|Destek ve hareket sistemi|Sindirim sistemi|Dolaşım ve bağışıklık|Solunum sistemi|Üriner sistem|Üreme ve gelişim|Komünite ve popülasyon|Genden proteine|Enerji dönüşümleri|Bitki biyolojisi|Canlılar ve çevre",
