@@ -134,19 +134,34 @@ window.KP_REPORT = (() => {
   const MUTED = [95, 100, 109];
   const SOFT = [230, 233, 243];
 
-  const pdf = async ({ report: r, kind, student, about, coach, note }) => {
+  const L = 16;
+  const R = 194;
+  const newDoc = async () => {
     await load("jspdf.umd.min.js");
-    await load("jspdf.plugin.autotable.min.js");
     const [regular, bold, logo] = await Promise.all([base64("font/400Regular.ttf"), base64("font/700Bold.ttf"), logoPng()]);
     const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
     doc.addFileToVFS("r.ttf", regular); doc.addFont("r.ttf", "SG", "normal");
     doc.addFileToVFS("b.ttf", bold); doc.addFont("b.ttf", "SG", "bold");
-    const L = 16;
-    const R = 194;
     const text = (value, x, y, size, color = INK, style = "normal", more = {}) => {
       doc.setFont("SG", style).setFontSize(size).setTextColor(...color);
       doc.text(value, x, y, more);
     };
+    const foot = () => {
+      const pages = doc.getNumberOfPages();
+      for (let p = 1; p <= pages; p++) {
+        doc.setPage(p);
+        text("Özelim Eğitim Danışmanlığı", L, 290, 8, MUTED);
+        if (pages > 1) text(`${p}/${pages}`, R, 290, 8, MUTED, "normal", { align: "right" });
+      }
+    };
+    return { doc, text, logo, foot };
+  };
+
+  const pdf = async ({ report: r, kind, student, about, coach, note }) => {
+    // Eklenti yalnızca kendisinden sonra açılan belgelere işler.
+    await load("jspdf.umd.min.js");
+    await load("jspdf.plugin.autotable.min.js");
+    const { doc, text, logo, foot } = await newDoc();
     const room = (y, need) => { if (y + need <= 280) return y; doc.addPage(); return 20; };
 
     const period = label(kind, r.start);
@@ -221,12 +236,62 @@ window.KP_REPORT = (() => {
       text(coach.name, L, y, 10, MUTED);
     }
 
-    const pages = doc.getNumberOfPages();
-    for (let p = 1; p <= pages; p++) {
-      doc.setPage(p);
-      text("Özelim Eğitim Danışmanlığı", L, 290, 8, MUTED);
-      if (pages > 1) text(`${p}/${pages}`, R, 290, 8, MUTED, "normal", { align: "right" });
-    }
+    foot();
+    return doc.output("blob");
+  };
+
+  const picture = async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(img.naturalWidth * scale), height: Math.round(img.naturalHeight * scale) });
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return { src: canvas.toDataURL("image/jpeg", 0.85), ratio: canvas.height / canvas.width };
+  };
+
+  // Yanlış sorulardan test: iki sütun, her sorunun altında çözüm yeri, sonda cevap anahtarı.
+  const testPdf = async ({ student, title, questions }) => {
+    const { doc, text, logo, foot } = await newDoc();
+    const images = await Promise.all(questions.map((q) => picture(q.src)));
+    doc.setProperties({ title: `${student.name}, ${title}`, author: "Özelim Eğitim Danışmanlığı" });
+    doc.addImage(logo, "PNG", L, 10, 34, 12.8);
+    text(student.name, R, 16, 13, NAVY, "bold", { align: "right" });
+    text(`${title}, ${questions.length} soru`, R, 21.5, 10, MUTED, "normal", { align: "right" });
+    const W = 84;
+    const BOTTOM = 280;
+    let top = 30;
+    let y = top;
+    let column = 0;
+    const line = () => doc.setDrawColor(217, 220, 224).setLineWidth(0.2).line(105, top, 105, BOTTOM);
+    line();
+    questions.forEach((q, i) => {
+      const height = Math.min(W * images[i].ratio, 150);
+      const width = height / images[i].ratio;
+      const need = 7 + height + 26;
+      if (y + need > BOTTOM && y > top) {
+        column++;
+        if (column === 2) { doc.addPage(); column = 0; top = 18; line(); }
+        y = top;
+      }
+      const x = column ? 110 : L;
+      text(`${i + 1}.`, x, y + 4, 11, NAVY, "bold");
+      text(`${q.subject}, ${q.topic}`, x + 8, y + 4, 8, MUTED);
+      doc.addImage(images[i].src, "JPEG", x, y + 7, width, height);
+      y += need;
+    });
+    doc.addPage();
+    text("Cevap anahtarı", L, 24, 14, NAVY, "bold");
+    questions.forEach((q, i) => {
+      const x = L + Math.floor(i / 40) * 60;
+      const at = 34 + (i % 40) * 6;
+      text(`${i + 1}.`, x, at, 10, MUTED);
+      text(q.answer || "girilmedi", x + 10, at, 10, q.answer ? INK : MUTED, q.answer ? "bold" : "normal");
+    });
+    foot();
     return doc.output("blob");
   };
 
@@ -255,5 +320,5 @@ window.KP_REPORT = (() => {
     ]).toBlob();
   };
 
-  return { BASE, LEVEL_TEXT, topicName, date, noCounts, add, right, wrong, total, flat, percent, num, net, startOf, shift, endOf, label, curriculum, gather, build, facts, pdf, excel };
+  return { BASE, LEVEL_TEXT, topicName, date, noCounts, add, right, wrong, total, flat, percent, num, net, startOf, shift, endOf, label, curriculum, gather, build, facts, pdf, testPdf, excel };
 })();

@@ -69,7 +69,6 @@ window.KP_SEED = (() => {
 
   // Sohbetteki örnek kartlar. Eski taslağı açık kalmış tarayıcıya da veriyi silmeden eklenir.
   const addCards = (data) => {
-    if (data.version >= 4) return data;
     const first = Math.min(...data.messages.map((m) => m.at));
     const card = (id, studentId, from, value, minutes) => ({ id, studentId, from, text: "", card: value, at: first - minutes * 60000 });
     const has = (id, done) => data.exams.some((e) => e.id === id && Boolean(e.results) === done);
@@ -78,6 +77,67 @@ window.KP_SEED = (() => {
     if (has("e-s2-1", true)) data.messages.push(card("k3", "s2", "s2", { type: "result", id: "e-s2-1" }, 80));
     data.messages.sort((a, b) => a.at - b.at);
     data.version = 4;
+    return data;
+  };
+
+  // Örnek yanlış sorular. Sayılar üretilir, doğru şık hesaplanır; gerçek fotoğrafın yerini tutar.
+  const sup = (n) => String(n).replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+  const QUESTIONS = {
+    yks: [
+      ["TYT Matematik", "Denklem çözme", (a, b) => [`${a + 1}x + ${b} = ${(a + 1) * (b + 2) + b}|olduğuna göre x kaçtır?`, b + 2]],
+      ["TYT Matematik", "Üslü sayılar", (a, b) => [`2${sup(a)} · 2${sup(b)} = 2ⁿ|olduğuna göre n kaçtır?`, a + b]],
+      ["TYT Matematik", "Oran ve orantı", (a, b) => [`x / y = 2 / 3 ve x + y = ${5 * (a + b)}|olduğuna göre x kaçtır?`, 2 * (a + b)]],
+      ["AYT Matematik", "Türev", (a, b) => [`f(x) = x² + ${a}x olduğuna göre|f'(${b}) kaçtır?`, 2 * b + a]],
+      ["AYT Matematik", "Logaritma", (a) => [`log₂ ${2 ** (a + 1)} ifadesinin|değeri kaçtır?`, a + 1]],
+      ["TYT Fizik", "Hareket ve kuvvet", (a, b) => [`${5 * a} m/s sabit hızla giden araç|${b + 3} saniyede kaç metre yol alır?`, 5 * a * (b + 3)]],
+      ["TYT Kimya", "Mol kavramı", (a) => [`${a} mol CO₂ kaç gramdır?|(C: 12, O: 16)`, 44 * a]],
+    ],
+    lgs: [
+      ["Matematik", "Üslü ifadeler", (a, b) => [`3${sup(a)} · 3${sup(b)} = 3ⁿ|olduğuna göre n kaçtır?`, a + b]],
+      ["Matematik", "Kareköklü ifadeler", (a, b) => [`√${(a + 5) ** 2} + √${b * b}|işleminin sonucu kaçtır?`, a + 5 + b]],
+      ["Matematik", "Doğrusal denklemler", (a, b) => [`y = ${a}x + ${b} doğrusunda|x = 2 iken y kaçtır?`, 2 * a + b]],
+      ["Fen Bilimleri", "Basınç", (a, b) => [`${10 * a * b} N ağırlığındaki cismin tabanı|${b} m² ise basıncı kaç Pa olur?`, 10 * a]],
+    ],
+  };
+  const REASONS = ["Konu eksiği", "Dikkatsizlik", "İşlem hatası", "Soruyu yanlış anladım", "Zaman yetmedi"];
+
+  const addMistakes = (data) => {
+    seed = 11;
+    const today = new Date();
+    data.mistakes = [];
+    [["s1", 34], ["s2", 12], ["s3", 8]].forEach(([id, count]) => {
+      const student = data.students.find((s) => s.id === id);
+      if (!student) return;
+      const lgs = student.branch === "lgs";
+      const pool = QUESTIONS[lgs ? "lgs" : "yks"];
+      for (let i = 0; i < count; i++) {
+        const [subject, topic, make] = pool[i % pool.length];
+        const [text, result] = make(2 + ((i * 3) % 5), 2 + Math.floor(i / pool.length) + (i % 2));
+        const right = Math.floor(rand() * (lgs ? 4 : 5));
+        const step = result % 10 ? 1 : 10;
+        const first = result - right * step > 0 ? result - right * step : result;
+        const at = first === result ? 0 : right;
+        const added = addDays(today, -22 + Math.floor((i * 22) / count));
+        const every = pick([1, 3, 3, 7]);
+        const ok = rand() < 0.5;
+        const next = addDays(added, every);
+        const seen = i % 3 === 0 && next < today;
+        data.mistakes.push({
+          id: `q-${id}-${i + 1}`, studentId: id, date: iso(added), subject, topic,
+          level: pick([3, 2, 2, 1, 1, 0]), reason: pick(REASONS), answer: "ABCDE"[at], every,
+          sample: { no: 3 + ((i * 7) % 28), text, options: Array.from({ length: lgs ? 4 : 5 }, (_, k) => first + k * step) },
+          history: seen ? [{ date: iso(next), ok }] : [],
+          // Birkaçı bugün beklesin, gerisi önümüzdeki günlere yayılsın.
+          due: iso(addDays(today, i % 6 === 0 ? 0 : 1 + (i % 9))), learned: false,
+        });
+      }
+    });
+    data.version = 5;
+    return data;
+  };
+  const upgrade = (data) => {
+    if (data.version < 4) addCards(data);
+    if (data.version < 5) addMistakes(data);
     return data;
   };
 
@@ -168,7 +228,7 @@ window.KP_SEED = (() => {
       { id: "m5", studentId: "s3", from: "c1", text: "Paragraf sorularında çok iyisin, böyle devam.", at: minutesAgo(60 * 50) },
     ];
 
-    return addCards({
+    return upgrade({
       version: 3,
       createdWeek: iso(mondayOf(now)),
       coach,
@@ -183,5 +243,5 @@ window.KP_SEED = (() => {
     });
   };
 
-  return { build, addCards, iso, mondayOf, addDays };
+  return { build, upgrade, REASONS, iso, mondayOf, addDays };
 })();

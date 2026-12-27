@@ -14,6 +14,7 @@
     today: svg('<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
     progress: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
     reports: svg('<path d="M4 4h16v12l-4 4H4zM20 16h-4v4M8 9h8M8 13h5"/>'),
+    mistakes: svg('<path d="M5 3h14v18H5zM9 8l6 6M15 8l-6 6"/>'),
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
     menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     exams: svg('<path d="M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3"/>'),
@@ -52,8 +53,9 @@
   const NAV = {
     student: [
       ["today", "Bugün"],
+      ["mistakes", "Yanlışlarım"],
       ["progress", "İlerlemem"],
-      ["exams", "Sınavlarım"],
+      ["exams", "Sınavlar"],
       ["chat", "Sohbet"],
     ],
     coach: [
@@ -64,7 +66,7 @@
     ],
   };
   // Menüde yer almayan ayrıntı sayfaları, bağlı oldukları başlıkla.
-  const DETAIL = { student: "students", report: "reports", profile: "" };
+  const DETAIL = { student: "students", report: "reports", solve: "mistakes", profile: "" };
 
   // ---------- Durum ----------
 
@@ -84,6 +86,7 @@
     const move = (s) => iso(addDays(parseIso(s), days));
     data.entries.forEach((e) => { e.date = move(e.date); });
     data.exams.forEach((e) => { e.date = move(e.date); });
+    data.mistakes.forEach((m) => { m.date = move(m.date); m.due = move(m.due); m.history.forEach((h) => { h.date = move(h.date); }); });
     data.days = Object.fromEntries(Object.entries(data.days).map(([k, v]) => { const [who, when] = k.split("|"); return [`${who}|${move(when)}`, v]; }));
     Object.values(data.finished).forEach((done) => Object.keys(done).forEach((k) => { done[k] = move(done[k]); }));
     // Ay sınırları haftayla kaymaz; aylık özetler yeniden hazırlanabilir.
@@ -94,7 +97,7 @@
   };
 
   let db = read(localStorage, DB_KEY);
-  db = db && db.version >= 3 ? moveToThisWeek(window.KP_SEED.addCards(db)) : window.KP_SEED.build(new Date());
+  db = db && db.version >= 3 ? moveToThisWeek(window.KP_SEED.upgrade(db)) : window.KP_SEED.build(new Date());
   // Gönderilmiş özetin sayıları dondurulur; sonradan yapılan düzeltme belgeyi değiştirmez.
   const freeze = (r) => { if (r.sent) r.data ||= REPORT.build(db, db.students.find((s) => s.id === r.studentId), r.kind, r.start); return r; };
   db.reports.forEach(freeze);
@@ -112,6 +115,9 @@
     subject: "",
     reportKind: "week",
     newExam: null,
+    mistakeSubject: "",
+    photo: "",
+    solve: null,
     examStudent: "",
     talkWith: null,
     fresh: "",
@@ -130,7 +136,7 @@
   const student = (id) => db.students.find((s) => s.id === id);
   const route = () => {
     const [name, ...args] = location.hash.replace(/^#\/?/, "").split("/");
-    const known = NAV[session.role].some(([id]) => id === name) || name === "profile" || (isCoach() && name in DETAIL);
+    const known = NAV[session.role].some(([id]) => id === name) || name === "profile" || (isCoach() ? name === "student" || name === "report" : name === "solve" && ui.solve);
     const missing = (name === "student" || name === "report") && !student(args[0]);
     return known && !missing ? { name, args } : { name: NAV[session.role][0][0], args: [] };
   };
@@ -212,7 +218,7 @@
       </main>`;
   };
 
-  const PAGES = { students: () => studentsPage(), student: (args) => studentPage(...args), today: () => daysPage(session.userId), progress: () => progressPage(session.userId), reports: () => reportsPage(), report: (args) => reportPage(...args), exams: () => examsPage(), chat: () => chatPage(), profile: () => profilePage() };
+  const PAGES = { students: () => studentsPage(), student: (args) => studentPage(...args), today: () => daysPage(session.userId), mistakes: () => mistakesPage(session.userId), solve: () => solvePage(), progress: () => progressPage(session.userId), reports: () => reportsPage(), report: (args) => reportPage(...args), exams: () => examsPage(), chat: () => chatPage(), profile: () => profilePage() };
 
   // Sayfa başı: başlık ve logodaki kırmızı dairenin içinde sayfanın en önemli sayısı.
   const disc = (value, label, pct, href) => {
@@ -235,6 +241,14 @@
       return { back: ["#/reports", "Özetler"], title: student(id).name, sub: `${kind === "week" ? "Haftalık özet" : "Aylık özet"}, ${REPORT.label(kind, start)}`, disc: disc(`%${pct}`, "müfredat", pct) };
     }
     if (at === "today") return { title: "Günlük giriş", sub: topicsDone(user), disc: curriculumDisc(user, "#/progress") };
+    if (at === "mistakes") {
+      const n = dueOf(user.id).length;
+      return { title: "Yanlışlarım", sub: n ? "Tekrar zamanı gelen soruların var" : "Bugün tekrar yok", disc: disc(n, "tekrar", 0) };
+    }
+    if (at === "solve") {
+      const { list, answers, title } = ui.solve;
+      return { back: ["#/mistakes", "Yanlışlarım"], title, sub: `${list.length} soru`, disc: disc(`${answers.length}/${list.length}`, "çözüldü", share(answers.length, list.length)) };
+    }
     if (at === "progress") return { title: "İlerlemem", sub: topicsDone(user), disc: curriculumDisc(user) };
     if (at === "reports") {
       const rows = reportRows(ui.reportKind).filter((x) => x.over);
@@ -309,9 +323,9 @@
     <div class="seg">
       <a href="#/student/${id}/days" ${view === "days" ? 'aria-current="page"' : ""}>Günler</a>
       <a href="#/student/${id}/progress" ${view === "progress" ? 'aria-current="page"' : ""}>İlerleme</a>
-      <button class="link" data-act="excel" data-id="${id}">Excel indir</button>
+      <a href="#/student/${id}/mistakes" ${view === "mistakes" ? 'aria-current="page"' : ""}>Yanlışlar</a>
     </div>
-    ${view === "progress" ? progressPage(id) : daysPage(id)}`;
+    ${view === "progress" ? progressPage(id) : view === "mistakes" ? mistakesPage(id) : daysPage(id)}`;
 
   // ---------- Günlük giriş ----------
 
@@ -357,6 +371,7 @@
           <button class="icon" data-act="week" data-by="1" aria-label="Sonraki hafta" ${ui.week >= 0 ? "disabled" : ""}>${ICONS.right}</button>
         </div>
         ${total(week) ? `<span class="muted">${total(week)} soru, ${accuracy(week)} doğru</span>` : ""}
+        ${isCoach() ? `<button class="link push" data-act="excel" data-id="${studentId}">Excel indir</button>` : ""}
       </div>
       <div class="days">${DAY_SHORT.map((name, i) => { const st = dayState(studentId, dates[i]); return `<button class="${isToday(i) ? "today" : ""} ${st}" data-act="day" data-day="${i}" aria-label="${DAY_LONG[i]} ${addDays(start, i).getDate()}${DAY_WORD[st] ? `, ${DAY_WORD[st]}` : ""}" aria-pressed="${ui.day === i}">${name}<b>${addDays(start, i).getDate()}</b><u></u></button>`; }).join("")}</div>
       <div class="grid">${DAY_LONG.map((name, i) => `
@@ -503,6 +518,134 @@
         </table></section>
       </div>` : '<p class="muted">Bu dönemde soru girişi yok.</p>'}`;
   };
+
+  // ---------- Yanlış sorular ----------
+
+  const TEST_SIZE = 30;
+  const LEVEL_THEN = { 3: "Emindim", 2: "İki şık arasında kaldım", 1: "Emin değildim", 0: "Boş bıraktım" };
+  const mistakesOf = (studentId) => db.mistakes.filter((m) => m.studentId === studentId);
+  const dueOf = (studentId) => mistakesOf(studentId).filter((m) => !m.learned && m.due <= todayIso());
+  const lettersOf = (studentId) => (branchOf(studentId) === "lgs" ? "ABCD" : "ABCDE").split("");
+  const testsOf = (studentId) => {
+    const all = mistakesOf(studentId);
+    return Array.from({ length: Math.floor(all.length / TEST_SIZE) }, (_, i) => all.slice(i * TEST_SIZE, (i + 1) * TEST_SIZE));
+  };
+  const photoOf = (m) => {
+    if (m.photo) return m.photo;
+    const { no, text, options: opts } = m.sample;
+    const lines = text.split("|").map((t, i) => `<text x="72" y="${58 + i * 38}">${esc(t)}</text>`).join("");
+    const choices = opts.map((o, i) => `<text x="${40 + (i % 3) * 210}" y="${168 + Math.floor(i / 3) * 44}">${"ABCDE"[i]}) ${o}</text>`).join("");
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="680" height="250" font-family="Georgia, serif" font-size="27" fill="#222"><rect width="680" height="250" fill="#fbfaf6"/><text x="28" y="58" font-weight="bold">${no}.</text>${lines}${choices}</svg>`)}`;
+  };
+  const dueWord = (m) => {
+    if (m.learned) return "öğrenildi";
+    if (m.due <= todayIso()) return "tekrar bugün";
+    const n = Math.round((parseIso(m.due) - parseIso(todayIso())) / 864e5);
+    return n === 1 ? "tekrar yarın" : `tekrar ${n} gün sonra`;
+  };
+
+  const mistakesPage = (studentId) => {
+    const all = mistakesOf(studentId);
+    const tests = testsOf(studentId);
+    const due = dueOf(studentId);
+    const rest = all.length % TEST_SIZE;
+    const subjects = [...new Set(all.map((m) => m.subject))];
+    if (!subjects.includes(ui.mistakeSubject)) ui.mistakeSubject = "";
+    const shown = all.filter((m) => !ui.mistakeSubject || m.subject === ui.mistakeSubject).reverse();
+    return `
+      ${isCoach() ? "" : `<div class="tools"><button class="btn primary" data-act="new-mistake">Yanlış soru ekle</button>
+        ${due.length ? `<button class="btn" data-act="solve-due">${due.length} soruyu tekrar çöz</button>` : ""}</div>`}
+      <div class="rows panel tests">
+        ${tests.map((t, i) => `<div><span class="what"><span class="name">Test ${i + 1}</span><span class="sub">${TEST_SIZE} soru</span></span>
+          ${isCoach() ? "" : `<button class="btn" data-act="solve-test" data-test="${i}">Çöz</button>`}<button class="btn" data-act="test-pdf" data-id="${studentId}" data-test="${i}">PDF indir</button></div>`).join("")}
+        <div><span class="what"><span class="count"><b>${rest}/${TEST_SIZE}</b><span>soru birikti</span><em>Test ${tests.length + 1}</em></span><span class="track"><i style="width:${share(rest, TEST_SIZE)}%"></i></span></span></div>
+      </div>
+      ${all.length ? `<div class="tools list-tools"><select data-change="mistake-subject" aria-label="Ders">${options([["", `Tüm dersler (${all.length})`], ...subjects.map((s) => [s, `${s} (${all.filter((m) => m.subject === s).length})`])], ui.mistakeSubject)}</select>
+        <button class="link push" data-act="list-pdf" data-id="${studentId}">Bu soruları PDF indir</button></div>
+      <div class="shots">${shown.map((m) => `<button class="task" style="${tone(m.subject)}" data-act="open-mistake" data-id="${m.id}">
+        <span class="cap">${esc(m.subject)}</span><img src="${esc(photoOf(m))}" alt="Soru fotoğrafı" loading="lazy">
+        <span class="topic">${esc(m.topic)}</span><span class="meta"><span class="n n${m.level}">${m.level}</span>${esc(m.reason)}</span><span class="meta">${dueWord(m)}</span></button>`).join("")}</div>` : ""}`;
+  };
+
+  const mistakeForm = () => {
+    const s = student(session.userId);
+    const subject = db.entries.filter((e) => e.studentId === s.id).at(-1)?.subject || Object.keys(CURRICULUM[s.branch])[0];
+    ui.photo = "";
+    openDialog("Yanlış soru ekle", "", `
+      <label class="photo"><input type="file" accept="image/*" data-change="photo"><span id="preview">${ICONS.plus}Sorunun fotoğrafı</span></label>
+      <div class="pair">
+        <label class="field"><span>Ders</span><select name="subject" data-change="entry-subject">${options(Object.keys(CURRICULUM[s.branch]).map((x) => [x, x]), subject)}</select></label>
+        <label class="field"><span>Konu</span><select name="topic">${topicOptions(s, subject)}</select></label>
+      </div>
+      <fieldset class="levels-pick"><legend>Çözerken ne kadar emindin?</legend>${LEVELS.map(([n]) => `<label><input type="radio" name="level" value="${n}" required><span class="n n${n}">${n}</span>${LEVEL_THEN[n]}</label>`).join("")}</fieldset>
+      <label class="field"><span>Neden yanlış yaptın?</span><select name="reason">${options(window.KP_SEED.REASONS.map((x) => [x, x]))}</select></label>
+      <div class="pair">
+        <label class="field"><span>Doğru cevap</span><select name="answer">${options([["", "Bilmiyorum"], ...lettersOf(s.id).map((x) => [x, x])])}</select></label>
+        <label class="field"><span>Ne zaman tekrar sorulsun?</span><select name="every">${options([[1, "1 gün sonra"], [3, "3 gün sonra"], [7, "7 gün sonra"], [14, "14 gün sonra"]], 3)}</select></label>
+      </div>
+      <p class="error" role="alert"></p>
+      <div class="actions"><button class="btn primary">Ekle</button></div>`, "mistake");
+  };
+
+  // Taslak veriyi tarayıcıda tuttuğu için fotoğraf küçültülür.
+  const shrink = async (file) => {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(img.naturalWidth * scale), height: Math.round(img.naturalHeight * scale) });
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.65);
+    } finally { URL.revokeObjectURL(url); }
+  };
+
+  const openMistake = (id) => {
+    const m = db.mistakes.find((x) => x.id === id);
+    const tries = m.history.map((h) => `${day(parseIso(h.date), "long")}: ${h.ok ? "doğru" : "yine yanlış"}`).join(", ");
+    openDialog(esc(m.topic), `${esc(m.subject)}, ${day(parseIso(m.date), "long")}`, `
+      <img class="shot" src="${esc(photoOf(m))}" alt="Soru fotoğrafı">
+      <p><span class="n n${m.level}">${m.level}</span> ${LEVEL_THEN[m.level]}. ${esc(m.reason)}.</p>
+      <p class="muted">${tries ? `${tries}. ` : ""}${dueWord(m)[0].toLocaleUpperCase("tr-TR")}${dueWord(m).slice(1)}.</p>
+      ${isCoach() ? (m.answer ? `<p>Doğru cevap: <b>${m.answer}</b></p>` : "") : `<div class="actions"><button class="link" data-act="delete-mistake" data-id="${id}">Sil</button><button class="btn primary" data-act="ask-coach" data-id="${id}">Koçuna sor</button></div>`}`, "", "", m.subject);
+  };
+
+  // Doğru yaptıkça aralık iki katına çıkar, yanlışta seçilen aralığa döner. Üst üste üç doğru: öğrenildi.
+  const review = (m, ok) => {
+    m.history.push({ date: todayIso(), ok });
+    const streak = m.history.length - 1 - m.history.findLastIndex((h) => !h.ok);
+    m.learned = streak >= 3;
+    m.due = iso(addDays(parseIso(todayIso()), m.every * 2 ** streak));
+  };
+  const startSolve = (title, list) => { ui.solve = { title, list: list.map((m) => m.id), answers: [], open: "" }; if (route().name === "solve") render(); else location.hash = "#/solve"; };
+
+  const solvePage = () => {
+    const { list, answers, open } = ui.solve;
+    const at = open ? answers.length - 1 : answers.length;
+    const m = db.mistakes.find((x) => x.id === list[at]);
+    if (!m) {
+      const ok = answers.filter(Boolean).length;
+      return `<section class="panel solve"><p class="hero"><b>${ok}</b> doğru<span>${answers.length - ok} yanlış</span></p>
+        <p>${answers.length - ok ? "Yanlış yaptıkların seçtiğin aralıkla yeniden sorulacak." : "Hepsi doğru. Bir dahaki tekrar daha uzun arayla gelecek."}</p>
+        <a class="btn primary" href="#/mistakes">Yanlışlarıma dön</a></section>`;
+    }
+    const last = m.history.at(-1);
+    return `<section class="panel solve" style="${tone(m.subject)}">
+      <p><b>${at + 1}.</b> <span class="subject">${esc(m.subject)}</span> ${esc(m.topic)}</p>
+      <img class="shot" src="${esc(photoOf(m))}" alt="Soru ${at + 1}">
+      ${open ? `<p class="verdict ${last.ok ? "" : "wrong"}">${last.ok ? "Doğru." : "Yanlış."}${m.answer ? ` Cevap ${m.answer}.` : ""} <span class="muted">${m.learned ? "Bu soruyu öğrendin, artık sorulmayacak." : `${dueWord(m)[0].toLocaleUpperCase("tr-TR")}${dueWord(m).slice(1)}.`}</span></p>
+        <button class="btn primary" data-act="next-question">${at + 1 < list.length ? "Sonraki soru" : "Bitir"}</button>`
+      : m.answer ? `<div class="letters">${lettersOf(m.studentId).map((x) => `<button class="btn" data-act="answer" data-letter="${x}">${x}</button>`).join("")}</div><button class="link" data-act="answer" data-letter="">Yapamadım</button>`
+      : `<p class="muted">Bu sorunun cevabı girilmemiş. Çözüp kendin işaretle.</p><div class="pair"><button class="btn" data-act="answer" data-ok="1">Doğru yaptım</button><button class="btn" data-act="answer" data-letter="">Yapamadım</button></div>`}
+    </section>`;
+  };
+
+  const downloadTest = (studentId, title, list) => guarded(async () => {
+    toast("PDF hazırlanıyor");
+    const s = student(studentId);
+    saveFile(await REPORT.testPdf({ student: s, title, questions: list.map((m) => ({ src: photoOf(m), subject: m.subject, topic: m.topic, answer: m.answer })) }), `${s.name} ${title}.pdf`);
+  });
 
   // ---------- Özetler ----------
 
@@ -679,6 +822,11 @@
       const x = REPORT.curriculum(db, s).rows.find((row) => row.subject === card.subject);
       return wrap(esc(card.subject), `data-act="subject" data-id="${studentId}" data-subject="${esc(card.subject)}"`, `<span class="count"><b>${x.done}/${x.all}</b><span>konu bitti</span><em>%${share(x.done, x.all)}</em></span><span class="track"><i style="width:${share(x.done, x.all)}%"></i></span>`, tone(card.subject));
     }
+    if (card.type === "mistake") {
+      const m = db.mistakes.find((x) => x.id === card.id);
+      if (!m) return wrap("Yanlış soru", "disabled", '<span class="meta">Bu soru silindi</span>');
+      return wrap(esc(m.subject), `data-act="open-mistake" data-id="${m.id}"`, `<img src="${esc(photoOf(m))}" alt="Soru fotoğrafı"><span class="topic">${esc(m.topic)}</span><span class="meta">${esc(m.reason)}</span>`, tone(m.subject));
+    }
     const e = db.exams.find((x) => x.id === card.id);
     const attrs = `data-act="open-exam" data-id="${e.id}"`;
     const title = `<span class="topic">${esc(e.name)}</span><span class="meta">${dayTitle(e.date)}</span>`;
@@ -689,7 +837,7 @@
     const state = e.results ? `Sonuç girildi, ${num(examNet(e))} net` : e.date > todayIso() ? daysLeft(e) : isCoach() ? "Sonuç bekleniyor" : "";
     return wrap("Sınav", attrs, `${title}${state ? `<span class="meta">${state}</span>` : '<span class="cta">Sonucu gir</span>'}`);
   };
-  const CARD_NAME = { exam: "Sınav", result: "Deneme sonucu", day: "Günlük giriş", subject: "Ders ilerlemesi" };
+  const CARD_NAME = { exam: "Sınav", result: "Deneme sonucu", day: "Günlük giriş", subject: "Ders ilerlemesi", mistake: "Yanlış soru" };
 
   const picker = (rows) => `<div class="rows">${rows.map(([attrs, name, sub, value]) => `<button type="button" ${attrs}><span class="what"><span class="name">${name}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</span><span class="value">${value || ""}</span></button>`).join("")}</div>`;
   const attachMenu = () => {
@@ -700,6 +848,7 @@
         ...pending.map((e) => [`data-act="open-exam" data-id="${e.id}"`, `${esc(e.name)} sonucunu gir`, dayTitle(e.date)]),
         ['data-act="own-exam"', "Yeni deneme sonucu", "Kendi çözdüğün bir deneme"],
       ]),
+      ['data-act="attach-list" data-type="mistake"', "Yanlış soru", "Defterdeki bir soruyu göster"],
       ['data-act="attach-list" data-type="result"', "Geçmiş deneme", "Girilmiş bir sonucu göster"],
       ['data-act="attach-list" data-type="day"', "Günlük giriş", "Bir günün sorularını göster"],
       ['data-act="attach-list" data-type="subject"', "Ders ilerlemesi", "Bir dersin biten konularını göster"],
@@ -711,6 +860,7 @@
     const rows = {
       result: () => db.exams.filter((e) => e.studentId === id && e.results).sort((a, b) => b.date.localeCompare(a.date)).map((e) => [send(e.id), esc(e.name), dayTitle(e.date), `<b>${num(examNet(e))}</b> net`]),
       day: () => [...new Set(db.entries.filter((e) => e.studentId === id).map((e) => e.date))].sort().reverse().slice(0, 10).map((d) => [send(d), dayTitle(d), "", `${total(sumOf(entriesOf(id, d)))} soru`]),
+      mistake: () => mistakesOf(id).reverse().slice(0, 20).map((m) => [send(m.id), esc(m.topic), esc(m.subject), `<img class="thumb" src="${esc(photoOf(m))}" alt="">`]),
       subject: () => REPORT.curriculum(db, student(id)).rows.map((x) => [send(x.subject), esc(x.subject), "", `${x.done}/${x.all} konu`]),
     }[type]();
     openDialog(CARD_NAME[type], "", rows.length ? picker(rows) : '<p class="muted">Henüz kayıt yok.</p>');
@@ -843,6 +993,29 @@
     "assign-exam": () => examForm(route().name === "chat" ? ui.talkWith : ""),
     "own-exam": ownExamForm,
     attach: attachMenu,
+    "new-mistake": mistakeForm,
+    "open-mistake": (el) => openMistake(el.dataset.id),
+    "delete-mistake": (el) => {
+      const at = db.mistakes.findIndex((m) => m.id === el.dataset.id);
+      const [gone] = db.mistakes.splice(at, 1);
+      sheet.close();
+      commit();
+      toast("Soru silindi", () => { db.mistakes.splice(at, 0, gone); commit(); });
+    },
+    "ask-coach": (el) => { sheet.close(); postCard(session.userId, { type: "mistake", id: el.dataset.id }); save(); if (route().name === "chat") render(); else location.hash = "#/chat"; },
+    "solve-due": () => startSolve("Tekrar", dueOf(session.userId)),
+    "solve-test": (el) => startSolve(`Test ${Number(el.dataset.test) + 1}`, testsOf(session.userId)[el.dataset.test]),
+    answer: (el) => {
+      const m = db.mistakes.find((x) => x.id === ui.solve.list[ui.solve.answers.length]);
+      const ok = el.dataset.ok === "1" || (Boolean(m.answer) && el.dataset.letter === m.answer);
+      review(m, ok);
+      ui.solve.answers.push(ok);
+      ui.solve.open = m.id;
+      commit();
+    },
+    "next-question": () => { ui.solve.open = ""; render(); window.scrollTo(0, 0); },
+    "test-pdf": (el) => downloadTest(el.dataset.id, `Test ${Number(el.dataset.test) + 1}`, testsOf(el.dataset.id)[el.dataset.test]),
+    "list-pdf": (el) => downloadTest(el.dataset.id, ui.mistakeSubject || "Yanlış sorular", mistakesOf(el.dataset.id).filter((m) => !ui.mistakeSubject || m.subject === ui.mistakeSubject)),
     "attach-list": (el) => attachList(el.dataset.type),
     "attach-send": (el) => {
       const { type, ref } = el.dataset;
@@ -884,7 +1057,7 @@
     nav: (el) => { ui.nav = el.value; localStorage.setItem(NAV_KEY, el.value); if (session) render(); },
     account: (el) => { $("#signup").innerHTML = el.value === "new" ? branchFields() : ""; },
     "exam-type": (el) => { $("#branch").hidden = el.value === "lgs"; },
-    "entry-subject": (el) => { const f = el.form.elements; f.topic.innerHTML = topicOptions(student(session.userId), el.value); f.finished.checked = false; },
+    "entry-subject": (el) => { const f = el.form.elements; f.topic.innerHTML = topicOptions(student(session.userId), el.value); if (f.finished) f.finished.checked = false; },
     "entry-topic": (el) => { const f = el.form.elements; f.finished.checked = isFinished(session.userId, f.subject.value, el.value); },
     finish: (el) => {
       setFinished(el.dataset.id, el.dataset.subject, el.dataset.topic, el.checked);
@@ -892,6 +1065,16 @@
       const all = CURRICULUM[branchOf(el.dataset.id)][subject];
       sheet.querySelector(".dialog-top .sub").textContent = `${all.filter((t) => isFinished(el.dataset.id, subject, t)).length}/${all.length} konu bitti`;
       commit();
+    },
+    "mistake-subject": (el) => { ui.mistakeSubject = el.value; render(); },
+    photo: async (el) => {
+      const [file] = el.files;
+      if (!file) return;
+      try {
+        ui.photo = await shrink(file);
+        $("#preview").innerHTML = `<img src="${ui.photo}" alt="Seçilen fotoğraf">`;
+        showError("");
+      } catch { showError("Bu dosya açılamadı. Başka bir fotoğraf seç."); }
     },
     "report-kind": (el) => { ui.reportKind = el.value; render(); },
     "report-note": (el) => { const d = el.form.dataset; draftOf(d.id, d.kind, d.start).note = el.value.trim(); save(); },
@@ -945,6 +1128,22 @@
       ui.fresh = "";
       const after = REPORT.curriculum(db, student(me)).pct;
       toast(f.finished.checked && !was ? `Konu bitti, müfredat ${after === before ? "" : `%${before} → `}%${after}` : "Kaydedildi");
+    },
+    mistake: (form) => {
+      const f = form.elements;
+      if (!ui.photo) { showError("Önce sorunun fotoğrafını ekle."); return; }
+      const every = Number(f.every.value);
+      const m = { id: uid("q"), studentId: session.userId, date: todayIso(), subject: f.subject.value, topic: f.topic.value, level: Number(f.level.value), reason: f.reason.value, answer: f.answer.value, every, photo: ui.photo, history: [], due: iso(addDays(new Date(), every)), learned: false };
+      db.mistakes.push(m);
+      try { save(); } catch {
+        db.mistakes.pop();
+        showError("Taslağın bu cihazdaki yeri doldu. Eski sorulardan sil, sonra ekle.");
+        return;
+      }
+      const n = mistakesOf(session.userId).length;
+      sheet.close();
+      render();
+      toast(n % TEST_SIZE ? "Soru eklendi" : `${TEST_SIZE} soru birikti, Test ${n / TEST_SIZE} hazır`);
     },
     day: (form) => {
       db.days[dayKey(session.userId, form.dataset.date)] = { status: "sent", note: form.elements.note.value.trim() };
