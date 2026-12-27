@@ -147,6 +147,28 @@ window.KP_SEED = (() => {
       });
       data.version = 6;
     }
+    if (data.version < 7) {
+      // Net grafiği taslakta boş kalmasın diye geriye dönük örnek denemeler.
+      seed = 23;
+      students.filter((s) => data.exams.some((e) => e.id === `e-${s.id}-1` && e.results)).forEach((who) => {
+        const last = data.exams.find((e) => e.id === `e-${who.id}-1`);
+        const [y, m, d] = last.date.split("-").map(Number);
+        const sizes = Object.fromEntries(last.results.map((r) => [r.subject, r.d + r.y + r.b]));
+        const make = (kind, name, daysBefore, size, level) => {
+          const results = Object.entries(size).map(([subject, total]) => {
+            const blank = Math.round(total * (0.08 + rand() * 0.1));
+            const right = Math.round((total - blank) * (level + rand() * 0.12));
+            const r = { subject, d: right, y: total - blank - right, b: blank };
+            return { ...r, counts: splitExam([r], who) };
+          });
+          data.exams.push({ id: `e-${who.id}-${name}`, studentId: who.id, name, kind, date: iso(new Date(y, m - 1, d - daysBefore)), results, counts: null });
+        };
+        make(last.kind, `${last.kind} Kurum Denemesi 1`, 42, sizes, 0.55);
+        make(last.kind, `${last.kind} Kurum Denemesi 2`, 28, sizes, 0.62);
+        if (last.kind === "TYT") [35, 21, 7].forEach((before, n) => make("AYT", `AYT Deneme ${n + 1}`, before, window.KP_EXAM_SUBJECTS("AYT", who.branch), 0.5 + n * 0.08));
+      });
+      data.version = 7;
+    }
     return data;
   };
 

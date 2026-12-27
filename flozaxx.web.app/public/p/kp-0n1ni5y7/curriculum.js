@@ -54,3 +54,18 @@ window.KP_CURRICULUM = (() => {
   return Object.fromEntries(Object.entries(PROGRAMS).map(([id, subjects]) =>
     [id, Object.fromEntries(Object.entries(subjects).map(([s, topics]) => [s, topics.split("|")]))]));
 })();
+
+// Sınavların resmî soru sayıları; boş sayısı bunlardan hesaplanır.
+window.KP_EXAM_SUBJECTS = (kind, branch) => {
+  const ayt = {
+    sayisal: { Matematik: 40, Fizik: 14, Kimya: 13, Biyoloji: 13 },
+    esit: { Matematik: 40, Edebiyat: 24, Tarih: 10, "Coğrafya": 6 },
+    sozel: { Edebiyat: 24, Tarih: 21, "Coğrafya": 17, Felsefe: 12, "Din Kültürü": 6 },
+  };
+  return {
+    TYT: { "Türkçe": 40, Matematik: 40, Fizik: 7, Kimya: 7, Biyoloji: 6, Tarih: 5, "Coğrafya": 5, Felsefe: 5, "Din Kültürü": 5 },
+    AYT: ayt[branch] || ayt.sayisal,
+    YDT: { "İngilizce": 80 },
+    LGS: { "Türkçe": 20, Matematik: 20, "Fen Bilimleri": 20, "İnkılap Tarihi": 10, "İngilizce": 10, "Din Kültürü": 10 },
+  }[kind];
+};
