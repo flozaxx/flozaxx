@@ -26,6 +26,7 @@
   };
 
   const LOGO = new URL("logo.svg", REPORT.BASE).pathname;
+  const LOGO_LIGHT = new URL("logo-light.svg", REPORT.BASE).pathname;
 
   const LEVELS = [
     [3, "Eminim", "cevabımdan kesin eminim"],
@@ -36,12 +37,19 @@
   const BRANCHES = { lgs: "LGS", sayisal: "YKS sayısal", esit: "YKS eşit ağırlık", sozel: "YKS sözel", dil: "YKS dil" };
   const DAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
   const DAY_LONG = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
-  const EXAM_SUBJECTS = {
-    TYT: ["Türkçe", "Sosyal", "Matematik", "Fen"],
-    AYT: ["Matematik", "Fizik", "Kimya", "Biyoloji", "Edebiyat", "Tarih", "Coğrafya"],
-    YDT: ["İngilizce"],
-    LGS: ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"],
+  // Resmî soru sayıları; boş sayısı bunlardan hesaplanır.
+  const AYT = {
+    sayisal: { Matematik: 40, Fizik: 14, Kimya: 13, Biyoloji: 13 },
+    esit: { Matematik: 40, Edebiyat: 24, Tarih: 10, "Coğrafya": 6 },
+    sozel: { Edebiyat: 24, Tarih: 21, "Coğrafya": 17, Felsefe: 12, "Din Kültürü": 6 },
   };
+  const examSubjects = (kind, branch) => ({
+    TYT: { "Türkçe": 40, Matematik: 40, Fizik: 7, Kimya: 7, Biyoloji: 6, Tarih: 5, "Coğrafya": 5, Felsefe: 5, "Din Kültürü": 5 },
+    AYT: AYT[branch] || AYT.sayisal,
+    YDT: { "İngilizce": 80 },
+    LGS: { "Türkçe": 20, Matematik: 20, "Fen Bilimleri": 20, "İnkılap Tarihi": 10, "İngilizce": 10, "Din Kültürü": 10 },
+  })[kind];
+  const EXAM_KINDS = { lgs: ["LGS"], dil: ["TYT", "YDT"] };
 
   // Sıra renk körlüğü ölçümüne göre seçildi; bkz. docs/STIL.md.
   const SUBJECT_COLORS = {
@@ -220,46 +228,38 @@
 
   const PAGES = { students: () => studentsPage(), student: (args) => studentPage(...args), today: () => daysPage(session.userId), mistakes: () => mistakesPage(session.userId), solve: () => solvePage(), progress: () => progressPage(session.userId), reports: () => reportsPage(), report: (args) => reportPage(...args), exams: () => examsPage(), chat: () => chatPage(), profile: () => profilePage() };
 
-  // Sayfa başı: başlık ve logodaki kırmızı dairenin içinde sayfanın en önemli sayısı.
-  const disc = (value, label, pct, href) => {
-    const body = `<span><b>${value}</b>${label}</span>`;
-    return href ? `<a class="disc" style="--p:${pct}" href="${href}">${body}</a>` : `<div class="disc" style="--p:${pct}">${body}</div>`;
-  };
-  const curriculumDisc = (s, href) => { const c = REPORT.curriculum(db, s); return disc(`%${c.pct}`, "müfredat", c.pct, href); };
-  const topicsDone = (s) => { const c = REPORT.curriculum(db, s); return `${c.all} konunun ${c.done} tanesi bitti`; };
   const pageHead = (at, args) => {
     const user = isCoach() ? db.coach : student(session.userId);
+    // Müfredat yüzdesi yalnız ilerleme sayfasında, logodaki kırmızı dairede durur.
+    const curriculum = (s) => { const { pct } = REPORT.curriculum(db, s); return `<div class="pct">müfredat<span class="disc" style="--p:${pct}"><b>%${pct}</b></span></div>`; };
     if (at === "students") {
       const entered = db.students.filter((s) => ["sent", "open", "off"].includes(dayState(s.id, todayIso()))).length;
-      return { title: "Öğrenciler", sub: day(new Date(), "long"), disc: disc(`${entered}/${db.students.length}`, "bugün girdi", share(entered, db.students.length)) };
+      return { title: "Öğrenciler", sub: `Bugün ${entered}/${db.students.length} öğrenci girdi` };
     }
-    if (at === "student") { const s = student(args[0]); return { back: ["#/students", "Öğrenciler"], title: s.name, sub: about(s), disc: curriculumDisc(s, `#/student/${s.id}/progress`) }; }
+    if (at === "student") { const s = student(args[0]); return { back: ["#/students", "Öğrenciler"], title: s.name, sub: about(s), disc: args[1] === "progress" ? curriculum(s) : "" }; }
     if (at === "report") {
       const [id, kind, start] = args;
-      const saved = findReport(id, kind, start);
-      const pct = saved?.sent ? saved.data.curriculum.is : REPORT.build(db, student(id), kind, start).curriculum.is;
-      return { back: ["#/reports", "Özetler"], title: student(id).name, sub: `${kind === "week" ? "Haftalık özet" : "Aylık özet"}, ${REPORT.label(kind, start)}`, disc: disc(`%${pct}`, "müfredat", pct) };
+      return { back: ["#/reports", "Özetler"], title: student(id).name, sub: `${kind === "week" ? "Haftalık özet" : "Aylık özet"}, ${REPORT.label(kind, start)}` };
     }
-    if (at === "today") return { title: "Günlük giriş", sub: topicsDone(user), disc: curriculumDisc(user, "#/progress") };
+    if (at === "today") return { title: "Günlük giriş" };
     if (at === "mistakes") {
       const n = dueOf(user.id).length;
-      return { title: "Yanlışlarım", sub: n ? "Tekrar zamanı gelen soruların var" : "Bugün tekrar yok", disc: disc(n, "tekrar", 0) };
+      return { title: "Yanlışlarım", sub: n ? `Bugün ${n} soru tekrar edilecek` : "Bugün tekrar yok" };
     }
     if (at === "solve") {
       const { list, answers, title } = ui.solve;
-      return { back: ["#/mistakes", "Yanlışlarım"], title, sub: `${list.length} soru`, disc: disc(`${answers.length}/${list.length}`, "çözüldü", share(answers.length, list.length)) };
+      return { back: ["#/mistakes", "Yanlışlarım"], title, sub: `${answers.length}/${list.length} soru çözüldü` };
     }
-    if (at === "progress") return { title: "İlerlemem", sub: topicsDone(user), disc: curriculumDisc(user) };
+    if (at === "progress") return { title: "İlerlemem", disc: curriculum(user) };
     if (at === "reports") {
-      const rows = reportRows(ui.reportKind).filter((x) => x.over);
-      const ready = rows.filter((x) => !x.sent).length;
-      return { title: "Özetler", sub: ready ? "Notunu yaz, gönder, PDF insin" : "Bekleyen özet yok", disc: disc(ready, "bekliyor", share(rows.length - ready, rows.length)) };
+      const ready = reportRows(ui.reportKind).filter((x) => x.over && !x.sent).length;
+      return { title: "Özetler", sub: ready ? `${ready} özet notunu bekliyor` : "Bekleyen özet yok" };
     }
     if (at === "exams" && !isCoach()) {
       const last = db.exams.filter((e) => e.studentId === user.id && e.results).sort((a, b) => b.date.localeCompare(a.date))[0];
-      return { title: "Sınavlarım", sub: last ? `Son sonuç: ${last.name}` : "Henüz sonuç yok", disc: last ? disc(num(examNet(last)), "net", share(examNet(last), last.results.reduce((n, x) => n + x.d + x.y + x.b, 0))) : "" };
+      return { title: "Sınavlarım", sub: last ? `${last.name}: ${num(examNet(last))} net` : "Henüz sonuç yok" };
     }
-    if (at === "exams") { const empty = db.exams.filter((e) => !e.results && e.date <= todayIso()).length; return { title: "Sınavlar", sub: "Sonucu girilmemiş sınavlar", disc: disc(empty, "bekliyor", 0) }; }
+    if (at === "exams") { const empty = db.exams.filter((e) => !e.results && e.date <= todayIso()).length; return { title: "Sınavlar", sub: empty ? `${empty} sınavın sonucu girilmedi` : "" }; }
     if (at === "profile") return { title: user.name, sub: isCoach() ? user.title : about(user) };
     return { title: "Sohbet", sub: isCoach() ? "" : db.coach.name };
   };
@@ -271,26 +271,25 @@
     const waiting = isCoach() ? db.students.reduce((n, s) => n + unread(s.id), 0) : unread(session.userId);
     const current = (id) => (id === at || DETAIL[at] === id ? 'aria-current="page"' : "");
     const user = isCoach() ? db.coach : student(session.userId);
+    const home = `<a class="logo" href="#/${NAV[session.role][0][0]}"><img src="${LOGO_LIGHT}" width="812" height="306" alt="Özelim Eğitim Danışmanlığı, ana sayfa"></a>`;
     const talking = at === "chat" && isCoach() && ui.talkWith;
     const badge = (id) => (id === "chat" && waiting ? `<span class="badge" aria-label="${waiting} yeni mesaj">${waiting}</span>` : "");
     return `
       <div class="shell by-${ui.nav} ${at === "chat" ? "is-chat" : ""}">
-        <header class="bar">
-          <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}</button>
-          <a class="logo" href="#/${NAV[session.role][0][0]}"><img src="${LOGO}" width="812" height="306" alt="Özelim Eğitim Danışmanlığı, ana sayfa"></a>
-          <a class="me" href="#/profile">${esc(user.name.split(" ")[0])}</a>
-        </header>
         <button class="shade" data-act="menu-close" aria-label="Menüyü kapat" tabindex="-1"></button>
         <nav class="side" id="side" aria-label="Menü">
-          <button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button>
+          <div class="side-top">${home}<button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
           ${NAV[session.role].map(([id, label]) => `<a href="#/${id}" ${current(id)}>${label}${badge(id)}</a>`).join("")}
           <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
         </nav>
         <main class="page ${talking ? "has-talk" : ""}">
-          <div class="head">
-            <div>${head.back ? `<a class="back-link" href="${head.back[0]}">${ICONS.left}${head.back[1]}</a>` : ""}<h1>${esc(head.title)}</h1>${head.sub ? `<p>${esc(head.sub)}</p>` : ""}</div>
+          <header class="head">
+            <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}</button>
+            ${head.back ? `<a class="icon back-link" href="${head.back[0]}" aria-label="${head.back[1]} sayfasına dön">${ICONS.left}</a>` : home}
+            <div class="title"><h1>${esc(head.title)}</h1>${head.sub ? `<p>${esc(head.sub)}</p>` : ""}</div>
             ${head.disc || ""}
-          </div>
+            <a class="me" href="#/profile" aria-label="Profil, ${esc(user.name)}">${esc(user.name.split(" ").map((w) => w[0]).join("").slice(0, 2))}</a>
+          </header>
           ${page}
         </main>
         <nav class="tabs" aria-label="Sekmeler">
@@ -411,10 +410,33 @@
     return { 3: { d: v("c3d"), y: v("c3y") }, 2: { d: v("c2d"), y: v("c2y") }, 1: { d: v("c1d"), y: v("c1y") }, 0: v("c0") };
   };
 
+  // Boş girilmez: dersin soru sayısından doğru ve yanlış çıkarılır.
+  const readLessons = (form) => [...form.querySelectorAll("[data-subject]")].map((box, i) => {
+    const v = (key) => int(form.elements[`l${i}c${key}`].value);
+    const counts = { 3: { d: v("3d"), y: v("3y") }, 2: { d: v("2d"), y: v("2y") }, 1: { d: v("1d"), y: v("1y") }, 0: 0 };
+    const marked = total(counts);
+    counts[0] = Math.max(0, box.dataset.size - marked);
+    return { box, subject: box.dataset.subject, size: Number(box.dataset.size), marked, counts, d: right(counts), y: wrong(counts), b: counts[0] };
+  });
+
   const updateSum = () => {
     const sum = $("#sum");
     if (!sum) return;
-    const c = readCounts(sheet.querySelector("form"));
+    const form = sheet.querySelector("form");
+    if (form.dataset.form === "exam") {
+      const list = readLessons(form);
+      list.forEach((r) => {
+        const over = r.marked > r.size;
+        const state = r.box.querySelector(".state");
+        state.textContent = over ? `${r.marked} işaretli, ders ${r.size} soru` : r.marked ? `${r.d} D  ${r.y} Y  ${r.b} B` : `${r.size} soru`;
+        state.classList.toggle("wrong", over);
+      });
+      const filled = list.filter((r) => r.marked);
+      const branch = branchOf(session.userId);
+      sum.innerHTML = filled.length ? `<b>${num(filled.reduce((n, r) => n + net(r.d, r.y, branch), 0))} net</b>, ${filled.length} ders girildi` : "";
+      return;
+    }
+    const c = readCounts(form);
     sum.innerHTML = total(c) ? `<b>${total(c)} soru</b>, ${right(c)} doğru, ${wrong(c)} yanlış, ${c[0]} boş` : "";
   };
 
@@ -491,17 +513,25 @@
   };
 
   const RANGES = { week: "Bu hafta", month: "Bu ay", all: "Tüm zamanlar" };
+  const groupOf = (subject) => subject.match(/^(TYT|AYT|YDT) /)?.[1] || "";
+  const shortName = (subject) => subject.replace(/^(TYT|AYT|YDT) /, "");
   const progressPage = (studentId) => {
     const s = student(studentId);
     const c = REPORT.curriculum(db, s);
+    const groups = [...new Set(c.rows.map((x) => groupOf(x.subject)))];
     const from = ui.range === "all" ? "" : REPORT.startOf(ui.range, new Date());
     const r = REPORT.gather(db, s, from, "9999");
     const subjects = [...r.subjects].sort((a, b) => total(b.counts) - total(a.counts));
     const sure = r.subjects.flatMap((x) => x.topics.map((t) => ({ subject: x.subject, topic: t.topic, y: t.counts[3].y }))).filter((t) => t.y).sort((a, b) => b.y - a.y).slice(0, 6);
     return `
-      <div class="subjects">${c.rows.map((x) => `<button style="${tone(x.subject)}" data-act="subject" data-id="${s.id}" data-subject="${esc(x.subject)}">
-        <span class="subject">${esc(x.subject)}</span><span class="count"><b>${x.done}/${x.all}</b><span>konu</span><em>%${share(x.done, x.all)}</em></span>
-        <span class="track"><i style="width:${share(x.done, x.all)}%"></i></span></button>`).join("")}</div>
+      <div class="halves">${groups.map((g) => {
+        const rows = c.rows.filter((x) => groupOf(x.subject) === g);
+        const [done, all] = [rows.reduce((n, x) => n + x.done, 0), rows.reduce((n, x) => n + x.all, 0)];
+        return `<section>${g ? `<h2 class="group">${g}<span>${done}/${all} konu</span><b>%${share(done, all)}</b></h2>` : ""}
+          <div class="subjects">${rows.map((x) => `<button style="${tone(x.subject)}" data-act="subject" data-id="${s.id}" data-subject="${esc(x.subject)}">
+            <span class="subject">${esc(shortName(x.subject))}</span><span class="count"><b>${x.done}/${x.all}</b><span>konu</span><em>%${share(x.done, x.all)}</em></span>
+            <span class="track"><i style="width:${share(x.done, x.all)}%"></i></span></button>`).join("")}</div></section>`;
+      }).join("")}</div>
       <div class="tools"><select data-change="range" aria-label="Dönem">${options(Object.entries(RANGES), ui.range)}</select></div>
       ${total(r.all) ? `<div class="results">
         <section class="panel">
@@ -512,11 +542,17 @@
           <thead><tr><th>Emin olup yanlış yapılan konular</th><th>Yanlış</th></tr></thead>
           <tbody>${sure.map((t) => `<tr style="${tone(t.subject)}"><th>${esc(t.topic)}<span class="subject">${esc(t.subject)}</span></th><td>${t.y}</td></tr>`).join("")}</tbody>
         </table></section>` : ""}
-        <section class="panel"><table>
-          <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
-          <tbody>${subjects.map((x) => `<tr style="${tone(x.subject)}"><th><span class="dot"></span>${esc(x.subject)}</th><td>${right(x.counts)}</td><td>${wrong(x.counts)}</td><td>${x.counts[0]}</td><td><b>${num(net(right(x.counts), wrong(x.counts), s.branch))}</b></td></tr>`).join("")}</tbody>
-        </table></section>
-      </div>` : '<p class="muted">Bu dönemde soru girişi yok.</p>'}`;
+      </div>
+      <div class="halves scores">${groups.map((g) => {
+        const rows = subjects.filter((x) => groupOf(x.subject) === g);
+        const n = (x) => net(right(x.counts), wrong(x.counts), s.branch);
+        const all = rows.reduce((sum, x) => add(sum, x.counts), noCounts());
+        return `<section class="panel"><table>
+          <thead><tr><th>${g || "Ders"}</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
+          <tbody>${rows.map((x) => `<tr style="${tone(x.subject)}"><th><span class="dot"></span>${esc(shortName(x.subject))}</th><td>${right(x.counts)}</td><td>${wrong(x.counts)}</td><td>${x.counts[0]}</td><td><b>${num(n(x))}</b></td></tr>`).join("")}</tbody>
+          <tfoot><tr><th>Toplam</th><td>${right(all)}</td><td>${wrong(all)}</td><td>${all[0]}</td><td><b>${num(rows.reduce((sum, x) => sum + n(x), 0))}</b></td></tr></tfoot>
+        </table></section>`;
+      }).join("")}      </div>` : '<p class="muted">Bu dönemde soru girişi yok.</p>'}`;
   };
 
   // ---------- Yanlış sorular ----------
@@ -734,8 +770,10 @@
 
   // ---------- Sınavlar ----------
 
+  // Yalnız aynı dersleri içeren denemeler karşılaştırılır.
+  const lessons = (e) => e.results.map((r) => r.subject).sort().join();
   const examDiff = (e) => {
-    const before = db.exams.filter((x) => x.studentId === e.studentId && x.kind === e.kind && x.results && x.date < e.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const before = db.exams.filter((x) => x.studentId === e.studentId && x.kind === e.kind && x.results && x.date < e.date && lessons(x) === lessons(e)).sort((a, b) => b.date.localeCompare(a.date))[0];
     const diff = before ? examNet(e) - examNet(before) : 0;
     return diff ? `öncekine göre ${diff > 0 ? "+" : "−"}${num(Math.abs(diff))}` : "";
   };
@@ -767,30 +805,35 @@
     const e = db.exams.find((x) => x.id === id) || ui.newExam;
     const when = `${day(parseIso(e.date), "long")}${isCoach() ? `, ${esc(student(e.studentId).name)}` : ""}`;
     if (e.results) {
-      openDialog(esc(e.name), when, `<div><table>
-        <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
-        <tbody>${e.results.map((r) => `<tr><th>${esc(r.subject)}</th><td>${r.d}</td><td>${r.y}</td><td>${r.b}</td><td>${num(net(r.d, r.y, branchOf(e.studentId)))}</td></tr>`).join("")}
-        <tr><th>Toplam</th><td></td><td></td><td></td><td>${num(examNet(e))}</td></tr></tbody></table>
-        ${e.counts ? levelChart(e.counts) : ""}</div>`);
+      const line = (r) => `<span class="dot" style="${tone(r.subject)}"></span><span class="name">${esc(r.subject)}</span><span class="state">${r.d} D  ${r.y} Y  ${r.b} B</span><b>${num(net(r.d, r.y, branchOf(e.studentId)))}</b>`;
+      openDialog(esc(e.name), when, `<p class="hero"><b>${num(examNet(e))}</b> net<span>${examDiff(e)}</span></p>
+        <div class="lessons">${e.results.map((r) => (r.counts ? `<details name="lesson"><summary>${line(r)}</summary>${levelChart(r.counts)}</details>` : `<p class="row">${line(r)}</p>`)).join("")}</div>
+        ${e.counts ? `<div><h2>Bütün dersler</h2>${levelChart(e.counts)}</div>` : ""}`);
       return;
     }
     if (isCoach() || e.date > todayIso()) {
       openDialog(esc(e.name), when, `<p>${e.date > todayIso() ? "Sonuç, sınav günü girilebilir." : "Öğrenci sonucu henüz girmedi."}</p>`);
       return;
     }
-    const subjects = EXAM_SUBJECTS[e.kind] || Object.keys(CURRICULUM[branchOf(e.studentId)]);
     openDialog(esc(e.name), when, `
-      <div><table class="entry"><thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th></tr></thead>
-        <tbody>${subjects.map((s, i) => `<tr data-subject="${esc(s)}"><th>${esc(s)}</th>${[["d", "doğru"], ["y", "yanlış"], ["b", "boş"]].map(([k, l]) => `<td>${countField(k + i, 0, `${esc(s)}, ${l}`)}</td>`).join("")}</tr>`).join("")}</tbody></table>
-      ${counters(noCounts())}</div>
+      <div class="lessons">${Object.entries(examSubjects(e.kind, branchOf(e.studentId))).map(([s, size], i) => `
+        <details name="lesson" data-subject="${esc(s)}" data-size="${size}">
+          <summary><span class="dot" style="${tone(s)}"></span><span class="name">${esc(s)}</span><span class="state"></span></summary>
+          <div class="counters">${LEVELS.filter(([n]) => n).map(([n, name, hint]) => `
+            <div><p><span class="n n${n}">${n}</span><b>${name}</b><span>${hint}</span></p>
+              ${stepper(`l${i}c${n}d`, 0, `${esc(s)}, ${name}, doğru`, "Doğru")}${stepper(`l${i}c${n}y`, 0, `${esc(s)}, ${name}, yanlış`, "Yanlış")}</div>`).join("")}</div>
+        </details>`).join("")}</div>
+      <p id="sum" aria-live="polite"></p>
       <p class="error" role="alert"></p>
       <div class="actions"><button class="btn primary">Kaydet</button></div>`, "exam", id);
+    sheet.querySelector("details").open = true;
+    updateSum();
   };
 
   const ownExamForm = () => openDialog("Deneme ekle", "", `
     <label class="field"><span>Denemenin adı</span><input name="name" required maxlength="80" autocomplete="off"></label>
     <div class="pair">
-      <label class="field"><span>Tür</span><select name="kind">${options((branchOf(session.userId) === "lgs" ? ["LGS"] : ["TYT", "AYT", "YDT"]).map((k) => [k, k]))}</select></label>
+      <label class="field"><span>Tür</span><select name="kind">${options((EXAM_KINDS[branchOf(session.userId)] || ["TYT", "AYT"]).map((k) => [k, k]))}</select></label>
       <label class="field"><span>Tarih</span><input type="date" name="date" required max="${todayIso()}" value="${todayIso()}"></label>
     </div>
     <div class="actions"><button class="btn primary">Sonuçları gir</button></div>`, "own-exam");
@@ -1169,15 +1212,13 @@
       guarded(async () => saveFile(await REPORT.excel(db, s, from, to), `${s.name} ${from} ${to}.xlsx`));
     },
     exam: (form) => {
-      const v = (name) => int(form.elements[name].value);
-      const results = [...form.querySelectorAll("[data-subject]")].map((row, i) => ({ subject: row.dataset.subject, d: v(`d${i}`), y: v(`y${i}`), b: v(`b${i}`) }));
-      const sum = (k) => results.reduce((s, r) => s + r[k], 0);
-      const counts = readCounts(form);
-      if (!(sum("d") + sum("y") + sum("b"))) { showError("Ders sonuçlarını gir."); return; }
-      if (right(counts) !== sum("d") || wrong(counts) !== sum("y") || counts[0] !== sum("b")) {
-        showError(`Derslerin toplamı ${sum("d")} doğru, ${sum("y")} yanlış, ${sum("b")} boş. Alttaki toplam bununla aynı olmalı.`);
-        return;
-      }
+      const list = readLessons(form);
+      const over = list.find((r) => r.marked > r.size);
+      if (over) { over.box.open = true; showError(`${over.subject} ${over.size} soru, sen ${over.marked} soru girdin.`); return; }
+      // Hiç işaretlenmeyen ders girilmemiş sayılır; tek derslik deneme de kaydedilebilir.
+      const results = list.filter((r) => r.marked).map(({ subject, d, y, b, counts }) => ({ subject, d, y, b, counts }));
+      if (!results.length) { showError("En az bir dersin sonucunu gir."); return; }
+      const counts = results.reduce((sum, r) => add(sum, r.counts), noCounts());
       const exam = db.exams.find((e) => e.id === form.dataset.id) || { ...ui.newExam, results: null };
       if (!db.exams.includes(exam)) db.exams.push(exam);
       Object.assign(exam, { results, counts });

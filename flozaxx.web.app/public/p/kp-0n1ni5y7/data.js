@@ -138,6 +138,15 @@ window.KP_SEED = (() => {
   const upgrade = (data) => {
     if (data.version < 4) addCards(data);
     if (data.version < 5) addMistakes(data);
+    if (data.version < 6) {
+      // Örnek denemelere ders ders 3-2-1-0 dağılımı eklenir; kullanıcının girdiğine dokunulmaz.
+      data.exams.filter((e) => /^e-s\d-[01]$/.test(e.id) && e.results).forEach((e) => {
+        const who = students.find((s) => `e-${s.id}` === e.id.slice(0, -2));
+        e.results.forEach((r) => { r.counts ||= splitExam([r], who); });
+        e.counts = e.results.map((r) => r.counts).reduce((a, c) => ({ 3: { d: a[3].d + c[3].d, y: a[3].y + c[3].y }, 2: { d: a[2].d + c[2].d, y: a[2].y + c[2].y }, 1: { d: a[1].d + c[1].d, y: a[1].y + c[1].y }, 0: a[0] + c[0] }));
+      });
+      data.version = 6;
+    }
     return data;
   };
 
@@ -188,8 +197,8 @@ window.KP_SEED = (() => {
       }
 
       const exam = student.branch === "lgs" ? "LGS" : "TYT";
-      const examSubjects = exam === "TYT" ? ["Türkçe", "Sosyal", "Matematik", "Fen"] : ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"];
-      const examQuestions = exam === "TYT" ? [40, 20, 40, 20] : [20, 20, 20, 10, 10, 10];
+      const examSubjects = exam === "TYT" ? ["Türkçe", "Matematik", "Fizik", "Kimya", "Biyoloji", "Tarih", "Coğrafya", "Felsefe", "Din Kültürü"] : ["Türkçe", "Matematik", "Fen Bilimleri", "İnkılap Tarihi", "İngilizce", "Din Kültürü"];
+      const examQuestions = exam === "TYT" ? [40, 40, 7, 7, 6, 5, 5, 5, 5] : [20, 20, 20, 10, 10, 10];
       [-23, -9].forEach((daysAgo, n) => {
         const results = examSubjects.map((subject, k) => {
           const total = examQuestions[k];
