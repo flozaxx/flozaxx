@@ -176,6 +176,13 @@ window.KP_SEED = (() => {
       data.students.forEach((s) => { s.username ||= samples[s.id] || `ogrenci.${s.id}`; s.password ||= "ornek-hesap"; });
       data.version = 8;
     }
+    if (data.version < 9) {
+      const { coach: first, auto, autoSkip, photoDays } = data;
+      data.coaches = [{ ...first, manager: true, auto, autoSkip, photoDays }];
+      ["coach", "auto", "autoSkip", "photoDays"].forEach((key) => { delete data[key]; });
+      [...data.students, ...data.messages].forEach((x) => { x.coachId = first.id; });
+      data.version = 9;
+    }
     return data;
   };
 

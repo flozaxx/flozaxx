@@ -545,3 +545,6 @@ dialog { --pad: 16px; }
 @media (max-width: 479px) { .seg { flex-wrap: wrap; } }
 .add-topic { margin: 0 0 16px 14px; }
 .gone { display: grid; place-items: center; min-height: 84px; color: var(--muted); font-size: 14px; }
+.suggest { justify-self: start; }
+.accounts .value { text-align: right; }
+.accounts .value .sub { display: block; }
