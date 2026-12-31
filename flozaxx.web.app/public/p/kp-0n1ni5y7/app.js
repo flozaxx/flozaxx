@@ -312,7 +312,7 @@
   const loginPage = () => `
       <main class="login">
         <form data-form="login" novalidate>
-          <h1><img src="${LOGO}" width="812" height="306" alt="Özelim Eğitim Danışmanlığı"></h1>
+          <h1><img src="${LOGO}" width="812" height="323" alt="Özelim Sınav Koçluğu"></h1>
           <label class="field"><span>Kullanıcı adı</span><input name="username" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
           <label class="field"><span>Şifre</span><input type="password" name="password" required autocomplete="current-password"></label>
           <button class="btn primary">Gir</button>
@@ -364,7 +364,7 @@
     const waiting = isCoach() ? myStudents().reduce((n, s) => n + unread(s.id), 0) : unread(session.userId);
     const current = (id) => (id === at || DETAIL[at] === id ? 'aria-current="page"' : "");
     const user = person(session.userId);
-    const home = `<a class="logo" href="#/${NAV[session.role][0][0]}"><img src="${LOGO_LIGHT}" width="812" height="306" alt="Özelim Eğitim Danışmanlığı, ana sayfa"></a>`;
+    const home = `<a class="logo" href="#/${NAV[session.role][0][0]}"><img src="${LOGO_LIGHT}" width="812" height="323" alt="Özelim Sınav Koçluğu, ana sayfa"></a>`;
     const talking = at === "chat" && isCoach() && ui.talkWith;
     const badge = (id) => (id === "chat" && waiting ? `<span class="badge" aria-label="${waiting} yeni mesaj">${waiting}</span>` : "");
     return `

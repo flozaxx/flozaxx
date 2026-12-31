@@ -122,7 +122,7 @@ window.KP_REPORT = (() => {
     const img = new Image();
     img.src = new URL("logo.svg", BASE);
     await img.decode();
-    const canvas = Object.assign(document.createElement("canvas"), { width: 1218, height: 459 });
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1218, height: 484 });
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/png");
   };
@@ -166,7 +166,7 @@ window.KP_REPORT = (() => {
 
     const period = label(kind, r.start);
     doc.setProperties({ title: `${student.name}, ${period}`, author: "Özelim Eğitim Danışmanlığı" });
-    doc.addImage(logo, "PNG", 105 - 22.5, 10, 45, 17);
+    doc.addImage(logo, "PNG", 105 - 22.5, 10, 45, 17.9);
     text(student.name, L, 40, 18, NAVY, "bold");
     text(about, L, 46, 10, MUTED);
     text(kind === "week" ? "Haftalık özet" : "Aylık özet", R, 40, 12, INK, "bold", { align: "right" });
@@ -260,7 +260,7 @@ window.KP_REPORT = (() => {
     const { doc, text, logo, foot } = await newDoc();
     const images = await Promise.all(questions.map((q) => picture(q.src)));
     doc.setProperties({ title: `${student.name}, ${title}`, author: "Özelim Eğitim Danışmanlığı" });
-    doc.addImage(logo, "PNG", L, 10, 34, 12.8);
+    doc.addImage(logo, "PNG", L, 10, 34, 13.5);
     text(student.name, R, 16, 13, NAVY, "bold", { align: "right" });
     text(`${title}, ${questions.length} soru`, R, 21.5, 10, MUTED, "normal", { align: "right" });
     const W = 84;
