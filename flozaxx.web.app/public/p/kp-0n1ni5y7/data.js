@@ -128,7 +128,7 @@ window.KP_SEED = (() => {
           sample: { no: 3 + ((i * 7) % 28), text, options: Array.from({ length: lgs ? 4 : 5 }, (_, k) => first + k * step) },
           history: seen ? [{ date: iso(next), ok }] : [],
           // Birkaçı bugün beklesin, gerisi önümüzdeki günlere yayılsın.
-          due: iso(addDays(today, i % 6 === 0 ? 0 : 1 + (i % 9))), learned: false,
+          due: iso(addDays(today, i % 6 === 0 ? 0 : 1 + (i % 9))), learned: seen && ok, learnedOn: seen && ok ? iso(next) : "",
         });
       }
     });

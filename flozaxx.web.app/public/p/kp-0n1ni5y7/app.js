@@ -677,7 +677,7 @@
     if (v.rangeOverflow) return [field, field.type === "date" ? "Bugünden sonraki bir tarih olamaz." : `En fazla ${field.max} yazılabilir.`];
     if (v.patternMismatch) return [field, field.title];
     if (v.rangeUnderflow || v.badInput) return [field, "Geçerli bir sayı yaz."];
-    return [field, field.type === "radio" ? "Birini seç." : field.type === "date" ? "Tarih seç." : "Burayı doldur."];
+    return [field, field.type === "radio" || field.type === "select-one" ? "Birini seç." : field.type === "date" ? "Tarih seç." : "Burayı doldur."];
   };
 
   const dayTitle = (date) => `${parseIso(date).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })}`;
@@ -857,7 +857,7 @@
       <fieldset class="levels-pick"><legend>Çözerken ne kadar emindin?</legend>${LEVELS.map(([n]) => `<label><input type="radio" name="level" value="${n}" required><span class="n n${n}">${n}</span>${LEVEL_THEN[n]}</label>`).join("")}</fieldset>
       <label class="field"><span>Neden yanlış yaptın?</span><select name="reason">${options(window.KP_SEED.REASONS.map((x) => [x, x]))}</select></label>
       <div class="pair">
-        <label class="field"><span>Doğru cevap</span><select name="answer">${options([["", "Bilmiyorum"], ...lettersOf(s.id).map((x) => [x, x])])}</select></label>
+        <label class="field"><span>Doğru cevap</span><select name="answer" required>${options([["", "Seç"], ...lettersOf(s.id).map((x) => [x, x])])}</select></label>
         <label class="field"><span>Ne zaman tekrar sorulsun?</span><select name="every">${options([[1, "1 gün sonra"], [3, "3 gün sonra"], [7, "7 gün sonra"], [14, "14 gün sonra"]], 3)}</select></label>
       </div>
       <p class="error" role="alert"></p>
@@ -888,13 +888,12 @@
       ${isCoach() ? (m.answer ? `<p>Doğru cevap: <b>${m.answer}</b></p>` : "") : `<div class="actions"><button class="link" data-act="delete-mistake" data-id="${id}">Sil</button><button class="btn primary" data-act="ask-coach" data-id="${id}">Koçuna sor</button></div>`}`, "", "", m.subject);
   };
 
-  // Doğru yaptıkça aralık iki katına çıkar, yanlışta seçilen aralığa döner. Üst üste üç doğru: öğrenildi.
+  // İkinci çözümde doğru yapılan soru öğrenilmiş sayılır, yanlış yapılan seçilen aralıkla yeniden sorulur.
   const review = (m, ok) => {
     m.history.push({ date: todayIso(), ok });
-    const streak = m.history.length - 1 - m.history.findLastIndex((h) => !h.ok);
-    m.learned = streak >= 3;
-    m.learnedOn = m.learned ? todayIso() : "";
-    m.due = iso(addDays(parseIso(todayIso()), m.every * 2 ** streak));
+    m.learned = ok;
+    m.learnedOn = ok ? todayIso() : "";
+    m.due = iso(addDays(parseIso(todayIso()), m.every));
   };
   const startSolve = (title, list) => { ui.solve = { title, list: list.map((m) => m.id), answers: [], open: "" }; if (route().name === "solve") render(); else location.hash = "#/solve"; };
 
@@ -905,7 +904,7 @@
     if (!m) {
       const ok = answers.filter(Boolean).length;
       return `<section class="panel solve"><p class="hero"><b>${ok}</b> doğru<span>${answers.length - ok} yanlış</span></p>
-        <p>${answers.length - ok ? "Yanlış yaptıkların seçtiğin aralıkla yeniden sorulacak." : "Hepsi doğru. Bir dahaki tekrar daha uzun arayla gelecek."}</p>
+        <p>${answers.length - ok ? "Yanlış yaptıkların seçtiğin aralıkla yeniden sorulacak." : "Hepsi doğru, bu sorular artık sorulmayacak."}</p>
         <a class="btn primary" href="#/mistakes">Yanlışlarıma dön</a></section>`;
     }
     const last = m.history.at(-1);
