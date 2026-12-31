@@ -157,7 +157,7 @@ tbody:has(+ tfoot) tr:last-child > * { border-bottom: 1px solid var(--rule); }
 .seg { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .seg a { display: grid; place-items: center; min-height: 40px; padding: 0 16px; border-radius: 6px; background: var(--sheet); color: var(--ink); text-decoration: none; }
 .seg a[aria-current] { background: var(--navy); color: #fff; font-weight: 600; }
-.seg .link { margin-left: auto; }
+.seg .more { margin-left: auto; display: flex; gap: 16px; }
 
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; }
 .days button { min-width: 0; padding: 6px 6px 8px; border: 0; border-radius: 6px; background: var(--sheet); font-size: 13px; color: var(--muted); }
@@ -533,3 +533,15 @@ dialog { --pad: 16px; }
 .auto-rule .fields { display: grid; gap: 10px; }
 .auto-rule .field:has([type="time"]) { max-width: 140px; }
 .auto-rule:not(:has(:checked)) .fields { display: none; }
+
+/* ---------- Hesap ve konular ---------- */
+
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.quick .sub { grid-column: 1 / -1; }
+.quick .btn { padding: 0 8px; }
+.login-info { display: grid; gap: 10px; margin: 0; }
+.login-info dt { color: var(--muted); font-size: 14px; }
+.login-info dd { margin: 0; font-size: 18px; font-weight: 600; user-select: all; overflow-wrap: anywhere; }
+@media (max-width: 479px) { .seg { flex-wrap: wrap; } }
+.add-topic { margin: 0 0 16px 14px; }
+.gone { display: grid; place-items: center; min-height: 84px; color: var(--muted); font-size: 14px; }

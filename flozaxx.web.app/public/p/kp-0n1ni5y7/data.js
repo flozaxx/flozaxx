@@ -169,6 +169,13 @@ window.KP_SEED = (() => {
       });
       data.version = 7;
     }
+    if (data.version < 8) {
+      Object.assign(data.coach, { username: "murat.yilmaz", password: "ornek-hesap" });
+      const samples = { s1: "ayse.demir", s2: "can.ozturk", s3: "zeynep.kaya" };
+      // Eskiden giriş sayfasından eklenen öğrencilere de geçici bir hesap verilir.
+      data.students.forEach((s) => { s.username ||= samples[s.id] || `ogrenci.${s.id}`; s.password ||= "ornek-hesap"; });
+      data.version = 8;
+    }
     return data;
   };
 
