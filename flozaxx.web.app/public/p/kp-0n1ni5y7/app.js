@@ -18,7 +18,7 @@
     mistakes: svg('<path d="M5 3h14v18H5zM9 8l6 6M15 8l-6 6"/>'),
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
     send: svg('<path d="M4 12l16-8-6 16-3-6z"/>'),
-    settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1A2 2 0 1 1 19.8 7l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    logout: svg('<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>'),
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     checks: svg('<path d="M1.5 12.5L6 17l9.5-9.5M11 15.5l1.5 1.5L22 7.5"/>'),
     menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
@@ -74,7 +74,7 @@
   // Bütün öğretmenleri ilgilendiren sayfalar yalnız yöneticide açılır.
   const MANAGER_ONLY = ["topics", "accounts"];
   // Menüde yer almayan ayrıntı sayfaları, bağlı oldukları başlıkla.
-  const DETAIL = { student: "students", report: "reports", solve: "mistakes", profile: "" };
+  const DETAIL = { student: "students", report: "reports", solve: "mistakes" };
 
   // ---------- Durum ----------
 
@@ -182,7 +182,7 @@
   const menu = () => NAV[session.role].filter(([id]) => isManager() || !MANAGER_ONLY.includes(id));
   const route = () => {
     const [name, ...args] = location.hash.replace(/^#\/?/, "").split("/");
-    const known = menu().some(([id]) => id === name) || name === "profile" || (isCoach() ? name === "student" || name === "report" : name === "solve" && ui.solve);
+    const known = menu().some(([id]) => id === name) || (isCoach() ? name === "student" || name === "report" : name === "solve" && ui.solve);
     const missing = (name === "student" || name === "report") && !myStudents().some((s) => s.id === args[0]);
     return known && !missing ? { name, args } : { name: NAV[session.role][0][0], args: [] };
   };
@@ -270,6 +270,13 @@
   const showCredentials = (who, password) => openDialog(esc(who.name), "Bu bilgileri kendisine ilet. Şifre bir daha gösterilmez.", `
     <dl class="login-info"><div><dt>Kullanıcı adı</dt><dd>${esc(who.username)}</dd></div><div><dt>Şifre</dt><dd>${esc(password)}</dd></div></dl>
     <div class="actions"><button class="btn primary" data-act="copy-login" data-text="${esc(`Kullanıcı adı: ${who.username}\nŞifre: ${password}`)}">Kopyala</button></div>`);
+  // Şifresi değişen kişinin oturumunu sunucu kapatır; pencere nasıl kapanırsa kapansın yeniden giriş istenir.
+  const showOwnCredentials = (username, password) => {
+    openDialog("Giriş bilgilerin değişti", "Bir yere not et, çıkınca bunlarla gireceksin.", `
+      <dl class="login-info"><div><dt>Kullanıcı adı</dt><dd>${esc(username)}</dd></div><div><dt>Şifre</dt><dd>${esc(password)}</dd></div></dl>
+      <div class="actions"><button class="btn primary" data-act="close">Tamam, çıkış yap</button></div>`);
+    sheet.addEventListener("close", () => { if (session) actions.logout(); }, { once: true });
+  };
   const accountsPage = () => {
     const group = (title, role, people, value) => `<section><h2 class="group">${title}<button class="btn" data-act="new-account" data-role="${role}">${role === "student" ? "Öğrenci" : "Öğretmen"} ekle</button></h2>
       <div class="rows panel accounts">${people.map((x) => `<button data-act="account" data-id="${x.id}">
@@ -288,7 +295,7 @@
           <label class="field"><span>Kullanıcı adı</span><input name="username" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
           <label class="field"><span>Şifre</span><input type="password" name="password" required autocomplete="current-password"></label>
           <button class="btn primary">Gir</button>
-          ${SERVER ? '<p class="error" role="alert"></p>' : `<div class="quick"><p class="sub">Taslak için örnek hesaplar</p>${SAMPLES.filter(([id]) => person(id)).map(([id, label]) => `<button type="button" class="btn" data-act="sample-login" data-id="${id}">${label}</button>`).join("")}</div>`}
+          ${SERVER ? '<p class="error" role="alert"></p>' : `<div class="quick"><p class="sub">Taslak için örnek hesaplar</p>${SAMPLES.filter(([id]) => person(id)).map(([id, label]) => `<button type="button" class="btn" data-act="sample-login" data-id="${id}">${label}</button>`).join("")}<button type="button" class="link" data-act="reset">Örnek verileri sıfırla</button></div>`}
         </form>
       </main>`;
   const signIn = (id) => {
@@ -299,7 +306,7 @@
     render();
   };
 
-  const PAGES = { students: () => studentsPage(), student: (args) => studentPage(...args), today: () => daysPage(session.userId), mistakes: () => mistakesPage(session.userId), solve: () => solvePage(), progress: () => progressPage(session.userId), reports: () => reportsPage(), report: (args) => reportPage(...args), exams: () => examsPage(), chat: () => chatPage(), topics: () => topicsPage(), accounts: () => accountsPage(), profile: () => profilePage() };
+  const PAGES = { students: () => studentsPage(), student: (args) => studentPage(...args), today: () => daysPage(session.userId), mistakes: () => mistakesPage(session.userId), solve: () => solvePage(), progress: () => progressPage(session.userId), reports: () => reportsPage(), report: (args) => reportPage(...args), exams: () => examsPage(), chat: () => chatPage(), topics: () => topicsPage(), accounts: () => accountsPage() };
 
   const pageHead = (at, args) => {
     const user = person(session.userId);
@@ -322,7 +329,6 @@
     if (at === "exams") return { title: "Sınavlar" };
     if (at === "topics") return { title: "Konular" };
     if (at === "accounts") return { title: "Hesaplar" };
-    if (at === "profile") return { title: "Ayarlar" };
     if (!isCoach()) return { title: coachOf(user).name, face: coachOf(user) };
     const other = student(ui.talkWith);
     return other ? { back: ["#/chat", "Sohbet"], title: other.name, face: other } : { title: "Sohbet" };
@@ -346,7 +352,7 @@
         <nav class="side" id="side" aria-label="Menü">
           <div class="side-top">${home}<button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
           ${menu().map(([id, label]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}${label}${badge(id)}</a>`).join("")}
-          <a class="last" href="#/profile" ${current("profile")} aria-label="Ayarlar, ${esc(user.name)}"><span class="who">${esc(user.name)}</span>${ICONS.settings}</a>
+          <div class="last"><span class="who">${esc(user.name)}</span><button class="icon" data-act="ask-logout" aria-label="Çıkış yap" title="Çıkış yap">${ICONS.logout}</button></div>
         </nav>
         <main class="page ${talking ? "has-talk" : ""}">
           <header class="head">
@@ -371,12 +377,13 @@
   };
   // Hocanın önce bakması gereken öğrenciler listenin başına çıkar, nedeni adının altında yazar.
   const concerns = (s) => {
+    // Öğrencinin ilk girişinden önceki günler eksik sayılmaz.
+    const first = db.entries.filter((e) => e.studentId === s.id).map((e) => e.date).sort()[0];
     let gap = 0;
-    while (gap < 14 && dayState(s.id, daysAgo(gap + 1)) === "missing") gap++;
-    const known = db.entries.some((e) => e.studentId === s.id);
+    while (gap < 14 && daysAgo(gap + 1) > first && dayState(s.id, daysAgo(gap + 1)) === "missing") gap++;
     const y = sureWrong(s);
     return [
-      known && gap >= 2 && `${gap} gündür giriş yok`,
+      gap >= 2 && `${gap} gündür giriş yok`,
       y && `son 7 günde emin olup ${y} yanlış`,
     ].filter(Boolean);
   };
@@ -813,7 +820,8 @@
         <button class="link push" data-act="list-pdf" data-id="${studentId}">Bu soruları PDF indir</button></div>
       <div class="shots">${shown.map((m) => `<button class="task" style="${tone(m.subject)}" data-act="open-mistake" data-id="${m.id}">
         <span class="cap">${esc(m.subject)}</span>${photoTag(m, 'alt="Soru fotoğrafı" loading="lazy"')}
-        <span class="topic">${esc(m.topic)}</span><span class="meta"><span class="n n${m.level}">${m.level}</span>${esc(m.reason)}</span><span class="meta">${dueWord(m)}</span></button>`).join("")}</div>` : ""}`;
+        <span class="topic">${esc(m.topic)}</span><span class="meta"><span class="n n${m.level}">${m.level}</span>${esc(m.reason)}</span><span class="meta">${dueWord(m)}</span></button>`).join("")}</div>` : ""}
+      ${isCoach() ? "" : `<label class="field photo-days"><span>Öğrendiğim sorunun fotoğrafı silinsin</span><select data-change="photo-days">${options([[7, "1 hafta sonra"], [0, "Hemen"]], student(studentId).photoDays ?? 7)}</select></label>`}`;
   };
 
   const mistakeForm = () => {
@@ -1220,18 +1228,6 @@
         <div class="rows">${topicsOf(x).map((t) => `<button data-act="edit-topic" data-subject="${esc(x)}" data-topic="${esc(t)}"><span class="what">${esc(t)}</span></button>`).join("")}</div>
         <button class="btn add-topic" data-act="edit-topic" data-subject="${esc(x)}">Konu ekle</button></details>`).join("")}</div>`;
 
-  // ---------- Profil ----------
-
-  const profilePage = () => {
-    const me = person(session.userId);
-    return `<div class="settings panel">
-      <div><p class="name">${esc(me.name)}</p><p class="muted">${esc(me.username)}</p></div>
-      ${isCoach() ? "" : `<label class="field"><span>Öğrendiğim sorunun fotoğrafı silinsin</span><select data-change="photo-days">${options([[7, "1 hafta sonra"], [0, "Hemen"]], me.photoDays ?? 7)}</select></label>`}
-      <button class="btn danger" data-act="logout">Çıkış yap</button>
-      ${SERVER ? "" : '<button class="link" data-act="reset">Örnek verileri sıfırla</button>'}
-    </div>`;
-  };
-
   // ---------- Çizim ----------
 
   const render = () => {
@@ -1272,8 +1268,10 @@
   const actions = {
     reopen: () => location.reload(),
     close: () => sheet.close(),
+    "ask-logout": () => openDialog("Çıkış yapmak istediğine emin misin?", SERVER?.pending() ? "Son yazdıkların daha kaydedilmedi, çıkarsan kaybolur." : "", `
+      <div class="actions"><button class="btn" data-act="close">Vazgeç</button><button class="btn danger" data-act="logout">Çıkış yap</button></div>`),
     logout: () => {
-      if (SERVER?.pending() && !confirm("Son yazdıkların daha kaydedilmedi. Yine de çıkılsın mı?")) return;
+      if (sheet.open) sheet.close();
       session = null;
       if (SERVER) { SERVER.signOut(); adopt(nobody()); } else [sessionStorage, localStorage].forEach((store) => store.removeItem(SESSION_KEY));
       history.replaceState(null, "", location.pathname);
@@ -1285,9 +1283,6 @@
       applyTopics();
       db = window.KP_SEED.build(new Date());
       db.reports.forEach(freeze);
-      ui.examStudent = "";
-      ui.talkWith = null;
-      if (!person(session.userId)) { actions.logout(); save(); return; }
       commit();
       toast("Örnek veriler geri geldi");
     },
@@ -1505,6 +1500,7 @@
         const who = { id, role, name: f.name.value.trim(), username: f.username.value, title: f.title?.value.trim(), coach: role === "student" ? f.coach?.value || person(id)?.coachId || session.userId : null, grade: lgs ? "8. sınıf" : "", branch: lgs ? "lgs" : f.branch?.value };
         const password = f.password.value;
         if (!await sendAccount({ ...who, id: id || undefined, password: password || undefined }, $(".primary", form))) return;
+        if (password && id === session.userId) { showOwnCredentials(who.username, password); return; }
         sheet.close();
         render();
         if (password) showCredentials(who, password); else toast("Kaydedildi");
@@ -1526,6 +1522,7 @@
       if (ui.talkWith === id) ui.talkWith = null;
       if (ui.examStudent === id) ui.examStudent = "";
       const { password } = f;
+      if (password.value && id === session.userId) { save(); showOwnCredentials(who.username, password.value); return; }
       sheet.close();
       commit();
       if (password.value) showCredentials(who, password.value); else toast("Kaydedildi");
@@ -1732,7 +1729,8 @@
       offline: () => { if (!offline) toast("İnternet yok. Bağlanınca kendiliğinden kaydedilecek."); offline = true; },
       saved: () => { if (offline) toast("Kaydedildi"); offline = false; },
       refused: () => toast("Son değişiklik kaydedilemedi, güncel hali yükleniyor"),
-      closed: () => actions.logout(),
+      // Yeni şifre penceresi okunmadan kapanmasın; o kapanınca zaten çıkılır.
+      closed: () => { if (!sheet.open || !$(".login-info", sheet)) actions.logout(); },
     });
     $("#app").innerHTML = '<p class="opening" role="status">Açılıyor</p>';
     try {

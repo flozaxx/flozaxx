@@ -293,9 +293,13 @@ window.KP_SERVER = (() => {
       await refresh();
       return data;
     }
+    if (error.context?.status === 401) hooks.closed?.();
     const answer = await error.context?.json?.().catch(() => null);
     throw new Error(answer?.error || "Bağlantı kurulamadı. Yeniden dene.");
   };
+
+  // Şifresi değiştirilen ya da silinen kişinin oturumu yenilenemez; açık ekran da kapanır.
+  api.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT" && me) hooks.closed?.(); });
 
   setInterval(() => { if (!document.hidden) refresh(); }, 180000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
