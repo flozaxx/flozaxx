@@ -526,3 +526,10 @@ dialog { --pad: 16px; }
 @media (hover: hover) { .point:hover b, .point:hover span { opacity: 1; } }
 .ends { display: flex; justify-content: space-between; margin: 10px 10px 4px 26px; font-size: 13px; color: var(--muted); }
 @media (max-width: 359px) { .lvl-row { grid-template-columns: 26px minmax(0, 1fr) 84px 84px; } .stepper { grid-template-columns: 28px minmax(0, 1fr) 28px; } }
+
+.todo .auto { min-height: 48px; }
+.auto-rule textarea { min-height: 100px; }
+.auto-rule + .auto-rule { padding-top: 16px; border-top: 1px solid var(--rule); }
+.auto-rule .fields { display: grid; gap: 10px; }
+.auto-rule .field:has([type="time"]) { max-width: 140px; }
+.auto-rule:not(:has(:checked)) .fields { display: none; }

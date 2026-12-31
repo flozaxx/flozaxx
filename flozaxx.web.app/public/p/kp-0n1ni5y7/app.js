@@ -278,16 +278,20 @@
 
   const waitingToday = () => db.students.filter((s) => !dayState(s.id, todayIso()));
   const remindedToday = () => db.reminded?.[todayIso()] || [];
+  const daysAgo = (n) => iso(addDays(parseIso(todayIso()), -n));
+  const sureWrong = (s) => {
+    const { d, y } = REPORT.gather(db, s, daysAgo(6), todayIso()).all[3];
+    return y >= 10 && y / (d + y) >= 0.2 ? y : 0;
+  };
   // Hocanın önce bakması gereken öğrenciler listenin başına çıkar, nedeni adının altında yazar.
   const concerns = (s) => {
-    const daysAgo = (n) => iso(addDays(parseIso(todayIso()), -n));
     let gap = 0;
     while (gap < 14 && dayState(s.id, daysAgo(gap + 1)) === "missing") gap++;
     const known = db.entries.some((e) => e.studentId === s.id);
-    const { d, y } = REPORT.gather(db, s, daysAgo(6), todayIso()).all[3];
+    const y = sureWrong(s);
     return [
       known && gap >= 2 && `${gap} gündür giriş yok`,
-      y >= 10 && y / (d + y) >= 0.2 && `son 7 günde emin olup ${y} yanlış`,
+      y && `son 7 günde emin olup ${y} yanlış`,
     ].filter(Boolean);
   };
 
@@ -312,7 +316,8 @@
     const list = db.students.map((s) => ({ s, why: concerns(s) })).sort((a, b) => b.why.length - a.why.length);
     const branches = [...new Set(db.students.map((s) => s.branch))];
     return `<div class="home">
-    <section class="rows panel todo" aria-label="Bugün bekleyenler">${todo.map(todoRow).join("") || '<p class="muted">Bekleyen iş yok.</p>'}</section>
+    <section class="rows panel todo" aria-label="Bugün bekleyenler">${todo.map(todoRow).join("") || '<p class="muted">Bekleyen iş yok.</p>'}
+      <button class="auto" data-act="auto"><span class="what">Otomatik mesaj</span><span class="value muted">${Object.keys(AUTO).some((id) => autoRule(id).on) ? "Açık" : "Kapalı"}</span></button></section>
     <section>
       <div class="tools find"><input type="search" id="find" placeholder="Öğrenci ara" aria-label="Öğrenci ara" autocomplete="off">
         <select id="find-branch" data-change="find" aria-label="Alan">${options([["", "Bütün alanlar"], ...branches.map((b) => [b, BRANCHES[b]])])}</select>
@@ -342,11 +347,59 @@
     $("#none").hidden = rows.some((row) => !row.hidden);
   };
 
+  const REMINDER = 'Bugünkü sorularını henüz girmedin. Çalışmadıysan "Çalışmadım" de, ona göre bakalım.';
+
+  // ---------- Otomatik mesaj ----------
+
+  const AUTO = {
+    missing: { title: "O gün giriş yapmayanlara", often: "Her gün", time: "21:00", text: REMINDER, everyDays: 1, who: waitingToday },
+    wrong: { title: "Emin olup çok yanlış yapanlara", often: "Öğrenci başına haftada en çok bir kez", time: "18:00", text: "Bu hafta emin olup yanlış yaptığın sorular çoğaldı. O konulara bir daha bak, takıldığın yeri bana yaz.", everyDays: 7, who: () => db.students.filter(sureWrong) },
+  };
+  const autoRule = (id) => ({ on: false, time: AUTO[id].time, text: AUTO[id].text, ...db.auto?.[id] });
+  const skipsWritten = () => db.autoSkip ?? true;
+  const wroteToday = (s) => db.messages.some((m) => m.studentId === s.id && m.from === "c1" && m.text && !m.auto && iso(new Date(m.at)) === todayIso());
+  const clock = () => new Date().toTimeString().slice(0, 5);
+  const autoForm = () => openDialog("Otomatik mesaj", "Saati gelince sohbete düşer", `
+    ${Object.entries(AUTO).map(([id, { title, often }]) => {
+      const rule = autoRule(id);
+      return `<fieldset class="auto-rule"><div class="choices"><label><input type="checkbox" name="${id}-on" ${rule.on ? "checked" : ""}><b>${title}</b></label></div>
+        <div class="fields"><p class="sub">${often}</p>
+        <label class="field"><span>Saat</span><input type="time" name="${id}-time" value="${rule.time}" required></label>
+        <label class="field"><span>Mesaj</span><textarea name="${id}-text" required maxlength="500">${esc(rule.text)}</textarea></label></div></fieldset>`;
+    }).join("")}
+    <fieldset class="auto-rule"><div class="choices"><label><input type="checkbox" name="skip" ${skipsWritten() ? "checked" : ""}><b>O gün yazdığım öğrenciye gönderme</b></label></div></fieldset>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button class="btn primary">Kaydet</button></div>`, "auto");
+
+  const canRedraw = () => !sheet.open && !document.activeElement?.closest(".talk form, .send, .find");
+  // Taslakta sunucu yok; saat ancak uygulama açıkken kontrol edilir.
+  const runAuto = () => {
+    if (!session || sheet.open) return;
+    // Öğrenci ve öğretmen iki sekmede açıkken aynı mesaj iki kez gitmesin diye son kayıt okunur.
+    db = read(localStorage, DB_KEY) || db;
+    let sent = 0;
+    Object.entries(AUTO).forEach(([id, { everyDays, who }]) => {
+      const rule = autoRule(id);
+      if (!rule.on || todayIso() < rule.from || clock() < rule.time) return;
+      db.autoSent ||= {};
+      who().filter((s) => !(skipsWritten() && wroteToday(s)) && !(db.autoSent[`${id}|${s.id}`] > daysAgo(everyDays))).forEach((s) => {
+        db.messages.push({ id: uid("m"), studentId: s.id, from: "c1", text: rule.text, at: Date.now(), auto: true });
+        db.autoSent[`${id}|${s.id}`] = todayIso();
+        if (id === "missing") db.reminded = { [todayIso()]: [...new Set([...remindedToday(), s.id])] };
+        sent++;
+      });
+    });
+    if (!sent) return;
+    save();
+    if (canRedraw()) render();
+    if (isCoach()) toast(`${sent} otomatik mesaj gönderildi`);
+  };
+
   const remindForm = (only) => {
     const missing = waitingToday().filter((s) => !only || s.id === only);
     openDialog("Hatırlat", "Mesaj sohbete düşer", `
       <fieldset><legend>Bugün girmeyenler</legend>${missing.map((s) => `<div class="choices"><label><input type="checkbox" name="students" value="${s.id}" ${only || !remindedToday().includes(s.id) ? "checked" : ""}>${esc(s.name)}${remindedToday().includes(s.id) ? '<span class="muted">hatırlatıldı</span>' : ""}</label></div>`).join("")}</fieldset>
-      <label class="field"><span>Mesaj</span><textarea name="text" required maxlength="500">Bugünkü sorularını henüz girmedin. Çalışmadıysan "Çalışmadım" de, ona göre bakalım.</textarea></label>
+      <label class="field"><span>Mesaj</span><textarea name="text" required maxlength="500">${REMINDER}</textarea></label>
       <p class="error" role="alert"></p>
       <div class="actions"><button class="btn primary">Gönder</button></div>`, "remind");
   };
@@ -1032,7 +1085,7 @@
       const label = at.toDateString() === new Date().toDateString() ? "Bugün" : `${day(at, "long")} ${at.toLocaleDateString("tr-TR", { weekday: "long" })}`;
       const when = label === lastDay ? "" : `<p class="when">${label}</p>`;
       lastDay = label;
-      const time = `<time>${at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</time>`;
+      const time = `<time>${at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${m.auto && isCoach() ? ", otomatik" : ""}</time>`;
       const mine = m.from === me ? "mine" : "";
       return `${when}${m.card ? `<div class="sent-card ${mine}">${chatCard(withId, m.card)}${time}</div>` : `<div class="said ${mine}">${esc(m.text)}${time}</div>`}`;
     }).join("");
@@ -1183,6 +1236,7 @@
     "open-student": (el) => { location.hash = `#/student/${el.dataset.id}/days`; },
     "talk-to": (el) => { ui.talkWith = el.dataset.id || null; location.hash = "#/chat"; },
     remind: (el) => remindForm(el.dataset.id),
+    auto: autoForm,
     "talk-close": () => { ui.talkWith = null; render(); },
     undo: () => {
       $("#toast").classList.remove("show");
@@ -1357,6 +1411,20 @@
       commit();
       toast("Sınav atandı");
     },
+    auto: (form) => {
+      const f = form.elements;
+      const past = (time) => time <= clock();
+      db.auto = Object.fromEntries(Object.keys(AUTO).map((id) => {
+        const time = f[`${id}-time`].value;
+        // Saati geçmiş kural o an toplu mesaj atmasın, ertesi gün başlasın.
+        return [id, { on: f[`${id}-on`].checked, time, text: f[`${id}-text`].value.trim(), from: past(time) ? daysAgo(-1) : todayIso() }];
+      }));
+      db.autoSkip = f.skip.checked;
+      sheet.close();
+      commit();
+      const on = Object.values(db.auto).filter((r) => r.on);
+      toast(on.length ? `İlk mesaj: ${on.map((r) => `${past(r.time) ? "yarın" : "bugün"} ${r.time}`).join(", ")}` : "Otomatik mesaj kapalı");
+    },
     remind: (form) => {
       const ids = [...form.querySelectorAll("[name=students]:checked")].map((i) => i.value);
       if (!ids.length) { showError("En az bir öğrenci seç.", form.querySelector("[name=students]")); return; }
@@ -1418,8 +1486,10 @@
   window.addEventListener("storage", (event) => {
     if (event.key !== DB_KEY || !event.newValue || sheet.open) return;
     db = JSON.parse(event.newValue);
-    if (!document.activeElement?.closest(".talk form, .send")) render();
+    if (canRedraw()) render();
   });
 
   render();
+  runAuto();
+  setInterval(runAuto, 20000);
 })();
