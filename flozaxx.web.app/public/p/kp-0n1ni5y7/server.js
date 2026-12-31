@@ -77,7 +77,8 @@ window.KP_SERVER = (() => {
     const coachOf = Object.fromEntries(pairs.map((p) => [p.student_id, p.coach_id]));
     const db = {
       coaches: profiles.filter((p) => p.role === "coach").map((p) => ({ id: p.id, name: p.full_name, title: p.title, username: p.username, manager: p.manager })),
-      students: profiles.filter((p) => p.role === "student").map((p) => ({ id: p.id, name: p.full_name, username: p.username, grade: p.grade, branch: p.branch, photoDays: p.photo_days, coachId: coachOf[p.id] })),
+      students: profiles.filter((p) => p.role === "student" && !p.left_on).map((p) => ({ id: p.id, name: p.full_name, username: p.username, grade: p.grade, branch: p.branch, photoDays: p.photo_days, coachId: coachOf[p.id] })),
+      left: profiles.filter((p) => p.left_on).map((p) => ({ id: p.id, name: p.full_name, username: p.username, grade: p.grade, branch: p.branch, photoDays: p.photo_days, coachId: p.left_coach, leftOn: p.left_on })),
       topics: Object.fromEntries(topics.map((t) => [t.subject, t.topics])),
       entries: entries.map((e) => ({ id: e.id, studentId: e.student_id, date: e.day, subject: e.subject, topic: e.topic, counts: { 3: level(e, 3), 2: level(e, 2), 1: level(e, 1), 0: e.blank } })),
       days: Object.fromEntries(days.map((d) => [`${d.student_id}|${d.day}`, { status: d.status, note: d.note }])),
@@ -280,6 +281,7 @@ window.KP_SERVER = (() => {
   };
   const signIn = async (username, password) => {
     const { data, error } = await api.auth.signInWithPassword({ email: emailOf(username), password });
+    if (error?.code === "user_banned") return null;
     if (error) throw fail(error, error.status);
     return open(data.user.id);
   };

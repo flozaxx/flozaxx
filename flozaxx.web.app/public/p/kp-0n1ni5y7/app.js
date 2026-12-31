@@ -114,6 +114,13 @@
   const student = (id) => db.students.find((s) => s.id === id);
   const coachOf = (s) => db.coaches.find((c) => c.id === s.coachId);
   const person = (id) => student(id) || db.coaches.find((c) => c.id === id);
+  const leftStudents = () => db.left ||= [];
+  const leftOne = (id) => leftStudents().find((s) => s.id === id);
+  // Sunucudaki delete_left_students ile aynı gün: ay kısaysa ayın son günü.
+  const goneDay = (leftOn) => {
+    const [y, m, d] = leftOn.split("-").map(Number);
+    return new Date(y, m + 5, Math.min(d, new Date(y, m + 6, 0).getDate())).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  };
   const freeze = (r) => { if (r.sent) r.data ||= REPORT.build(db, student(r.studentId), r.kind, r.start); return r; };
   db.reports.forEach(freeze);
 
@@ -234,7 +241,7 @@
     const plain = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
     return text.trim().toLocaleLowerCase("tr").replace(/[çğıöşüâîû]/g, (c) => plain[c]).replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, "");
   };
-  const isTaken = (username, exceptId) => [...db.coaches, ...db.students].some((x) => x.username === username && x.id !== exceptId);
+  const isTaken = (username, exceptId) => [...db.coaches, ...db.students, ...leftStudents()].some((x) => x.username === username && x.id !== exceptId);
   const freeUsername = (name) => {
     const base = toUsername(name).slice(0, 26);
     let [pick, n] = [base, 1];
@@ -265,7 +272,7 @@
     ${who ? '<button type="button" class="link suggest" data-act="suggest-password">Şifre öner</button>' : ""}
     ${who && !isStudent ? coachStudents(who) : ""}
     <p class="error" role="alert"></p>
-    <div class="actions">${who && who.id !== session.userId ? `<button type="button" class="link" data-act="delete-account" data-id="${who.id}">Sil</button>` : ""}<button class="btn primary">${who ? "Kaydet" : "Hesabı aç"}</button></div>`, "account", who?.id);
+    <div class="actions">${who && isStudent ? `<button type="button" class="link" data-act="ask-leave" data-id="${who.id}">Ayrıldı</button>` : ""}${who && who.id !== session.userId ? `<button type="button" class="link" data-act="delete-account" data-id="${who.id}">Hesabı sil</button>` : ""}<button class="btn primary">${who ? "Kaydet" : "Hesabı aç"}</button></div>`, "account", who?.id);
     $("form", sheet).dataset.role = role;
   };
   // Her öğrencinin bir öğretmeni olur; çıkarılan öğrenci bu yüzden başka öğretmene geçer, hesabı silinmez.
@@ -276,8 +283,8 @@
   };
   const movePicker = (title, sub, rows, back) => openDialog(title, sub, `${picker(rows)}<p class="error" role="alert"></p>
     <div class="actions"><button type="button" class="btn" data-act="account" data-id="${back}">Geri</button></div>`);
-  const askFirst = (title, sub, yes, yesAttrs, noAttrs) => openDialog(title, sub, `
-    <div class="actions"><button type="button" class="btn" ${noAttrs}>Vazgeç</button><button type="button" class="btn danger" ${yesAttrs}>${yes}</button></div>`);
+  const askFirst = (title, sub, yes, yesAttrs, noAttrs, look = "danger") => openDialog(title, sub, `
+    <div class="actions"><button type="button" class="btn" ${noAttrs}>Vazgeç</button><button type="button" class="btn ${look}" ${yesAttrs}>${yes}</button></div>`);
   const showCredentials = (who, password) => openDialog(esc(who.name), "Bu bilgileri kendisine ilet. Şifre bir daha gösterilmez.", `
     <dl class="login-info"><div><dt>Kullanıcı adı</dt><dd>${esc(who.username)}</dd></div><div><dt>Şifre</dt><dd>${esc(password)}</dd></div></dl>
     <div class="actions"><button class="btn primary" data-act="copy-login" data-text="${esc(`Kullanıcı adı: ${who.username}\nŞifre: ${password}`)}">Kopyala</button></div>`);
@@ -289,13 +296,16 @@
     sheet.addEventListener("close", () => { if (session) actions.logout(); }, { once: true });
   };
   const accountsPage = () => {
-    const group = (title, role, people, value) => `<section><h2 class="group">${title}<button class="btn" data-act="new-account" data-role="${role}">${role === "student" ? "Öğrenci" : "Öğretmen"} ekle</button></h2>
-      <div class="rows panel accounts">${people.map((x) => `<button data-act="account" data-id="${x.id}">
+    const rows = (people, act, value) => `<div class="rows panel accounts">${people.map((x) => `<button data-act="${act}" data-id="${x.id}">
         <span class="what"><span class="name">${esc(x.name)}</span><span class="sub">${esc(x.username)}</span></span>
-        <span class="value muted">${value(x)}</span></button>`).join("") || '<p class="muted">Henüz kimse yok.</p>'}</div></section>`;
+        <span class="value muted">${value(x)}</span></button>`).join("") || '<p class="muted">Henüz kimse yok.</p>'}</div>`;
+    const group = (title, role, people, value, after = "") => `<section><h2 class="group">${title}<button class="btn" data-act="new-account" data-role="${role}">${role === "student" ? "Öğrenci" : "Öğretmen"} ekle</button></h2>
+      ${rows(people, "account", value)}${after}</section>`;
+    const left = leftStudents();
     return `<div class="halves">
       ${group("Öğretmenler", "coach", db.coaches, (x) => (x.manager ? "Yönetici" : ""))}
-      ${group("Öğrenciler", "student", db.students, (x) => `${BRANCHES[x.branch]}${db.coaches.length > 1 ? `<span class="sub">${esc(coachOf(x).name)}</span>` : ""}`)}</div>`;
+      ${group("Öğrenciler", "student", db.students, (x) => `${BRANCHES[x.branch]}${db.coaches.length > 1 ? `<span class="sub">${esc(coachOf(x).name)}</span>` : ""}`,
+        left.length ? `<h2 class="group left">Ayrılanlar</h2>${rows(left, "left-account", (x) => `Silinecek<span class="sub">${goneDay(x.leftOn)}</span>`)}` : "")}</div>`;
   };
 
   const SAMPLES = [["c1", "Öğretmen"], ["s1", "Ayşe, YKS"], ["s2", "Can, LGS"], ["s3", "Zeynep, YKS"]];
@@ -1341,28 +1351,59 @@
     "sample-login": (el) => signIn(el.dataset.id),
     account: ({ dataset: { id } }) => accountForm(student(id) ? "student" : "coach", person(id)),
     "copy-login": async (el) => { await navigator.clipboard.writeText(el.dataset.text); sheet.close(); toast("Kopyalandı"); },
+    "left-account": ({ dataset: { id } }) => {
+      const s = leftOne(id);
+      openDialog(esc(s.name), `Koçluğu bıraktı, giriş yapamıyor. Bilgileri ${goneDay(s.leftOn)} günü silinecek.`, `
+        <div class="actions"><button type="button" class="link" data-act="delete-account" data-id="${id}">Hesabı sil</button><button type="button" class="btn primary" data-act="return-student" data-id="${id}">Geri al</button></div>`);
+    },
+    "ask-leave": ({ dataset: { id } }) => askFirst(`${esc(student(id).name)} koçluğu bıraktı mı?`,
+      `Artık giriş yapamaz ve öğretmeninin listesinden kalkar. Bilgileri ${goneDay(todayIso())} gününe kadar saklanır, sonra silinir. O güne kadar geri alabilirsin.`,
+      "Evet, ayrıldı", `data-act="leave" data-id="${id}"`, `data-act="account" data-id="${id}"`, "primary"),
+    leave: ({ dataset: { id } }) => {
+      const s = student(id);
+      const go = () => { db.students = db.students.filter((x) => x !== s); leftStudents().push(Object.assign(s, { leftOn: todayIso() })); };
+      const back = () => { db.left = leftStudents().filter((x) => x !== s); delete s.leftOn; db.students.push(s); };
+      go();
+      closeAccount(id);
+      if (SERVER) { render(); sendBehind({ action: "leave", id }, `${s.name} ayrılanlara alınamadı`, back); } else commit();
+      toast(`${s.name} ayrılanlara alındı`);
+    },
+    "return-student": ({ dataset: { id } }) => {
+      const s = leftOne(id);
+      const { leftOn, coachId } = s;
+      db.left = leftStudents().filter((x) => x !== s);
+      delete s.leftOn;
+      if (!db.coaches.some((c) => c.id === coachId)) s.coachId = session.userId;
+      db.students.push(s);
+      closeAccount(id);
+      if (SERVER) {
+        render();
+        sendBehind({ action: "return", id }, `${s.name} geri alınamadı`, () => {
+          db.students = db.students.filter((x) => x !== s);
+          leftStudents().push(Object.assign(s, { leftOn, coachId }));
+        });
+      } else commit();
+      toast(`${s.name} geri alındı`);
+    },
     "delete-account": (el) => {
       const { id } = el.dataset;
-      const { name } = person(id);
+      const left = leftOne(id);
+      const { name } = left || person(id);
       const count = db.students.filter((s) => s.coachId === id).length;
       if (count) { showError(`${count} öğrencisi var. Önce onları başka öğretmene ver.`); return; }
-      askFirst(`${esc(name)} silinsin mi?`, `${student(id) ? "Bütün kayıtları da silinir. " : ""}Bu işlem geri alınamaz.`, "Sil", `data-act="delete-account-now" data-id="${id}"`, `data-act="account" data-id="${id}"`);
+      const what = left ? "Bütün kayıtları şimdi silinir ve geri alınamaz."
+        : student(id) ? "Bütün kayıtları şimdi silinir ve geri alınamaz. Koçluğu bıraktıysa bunun yerine Ayrıldı'yı seç, bilgileri 6 ay saklanır." : "Bu işlem geri alınamaz.";
+      askFirst(`${esc(name)} kalıcı olarak silinsin mi?`, what, "Hesabı sil", `data-act="delete-account-now" data-id="${id}"`, `data-act="${left ? "left-account" : "account"}" data-id="${id}"`);
     },
     "delete-account-now": (el) => {
       const { id } = el.dataset;
-      const { name } = person(id);
-      const leave = () => {
-        if (ui.talkWith === id) ui.talkWith = null;
-        if (ui.examStudent === id) ui.examStudent = "";
-        sheet.close();
-        if (route().name !== "accounts") history.replaceState(null, "", "#/students");
-      };
+      const { name } = leftOne(id) || person(id);
       if (SERVER) {
         // Yalnız kişi listeden kalkar. Kayıtları burada silinseydi, hesap silinemediğinde de sunucudan silinirlerdi.
-        const list = student(id) ? db.students : db.coaches;
+        const list = [db.students, db.coaches, leftStudents()].find((all) => all.some((p) => p.id === id));
         const at = list.findIndex((p) => p.id === id);
         const [gone] = list.splice(at, 1);
-        leave();
+        closeAccount(id);
         render();
         toast(`${name} silindi`);
         sendBehind({ action: "delete", id }, `${name} silinemedi`, () => list.splice(at, 0, gone));
@@ -1370,11 +1411,12 @@
       }
       db.students = db.students.filter((s) => s.id !== id);
       db.coaches = db.coaches.filter((c) => c.id !== id);
+      db.left = leftStudents().filter((s) => s.id !== id);
       db.messages = db.messages.filter((m) => m.coachId !== id);
       ["entries", "exams", "reports", "mistakes", "messages"].forEach((key) => { db[key] = db[key].filter((x) => x.studentId !== id); });
       Object.keys(db.days).filter((k) => k.startsWith(`${id}|`)).forEach((k) => { delete db.days[k]; });
       delete db.finished[id];
-      leave();
+      closeAccount(id);
       commit();
       toast(`${name} silindi`);
     },
@@ -1505,6 +1547,13 @@
     button.disabled = true;
     button.textContent = "Kaydediliyor";
     try { return await SERVER.account(account); } catch (error) { showError(error.message); return null; } finally { button.disabled = false; button.textContent = label; }
+  };
+  // Hesabı kapanan kişi başka ekranlarda seçili kalmasın.
+  const closeAccount = (id) => {
+    if (ui.talkWith === id) ui.talkWith = null;
+    if (ui.examStudent === id) ui.examStudent = "";
+    sheet.close();
+    if (route().name !== "accounts") history.replaceState(null, "", "#/students");
   };
   // Ekran beklemeden değişir; sunucu kabul etmezse eski haline döner.
   const sendBehind = (account, failure, revert) => SERVER.account(account).catch((error) => {
