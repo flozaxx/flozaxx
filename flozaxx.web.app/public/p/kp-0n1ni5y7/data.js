@@ -183,6 +183,11 @@ window.KP_SEED = (() => {
       [...data.students, ...data.messages].forEach((x) => { x.coachId = first.id; });
       data.version = 9;
     }
+    if (data.version < 10) {
+      // Fotoğrafın ne zaman silineceğini artık öğrenci seçer.
+      data.coaches.forEach((c) => { delete c.photoDays; });
+      data.version = 10;
+    }
     return data;
   };
 

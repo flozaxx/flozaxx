@@ -15,6 +15,10 @@
     reports: svg('<path d="M4 4h16v12l-4 4H4zM20 16h-4v4M8 9h8M8 13h5"/>'),
     mistakes: svg('<path d="M5 3h14v18H5zM9 8l6 6M15 8l-6 6"/>'),
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    send: svg('<path d="M4 12l16-8-6 16-3-6z"/>'),
+    settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1A2 2 0 1 1 19.8 7l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    checks: svg('<path d="M1.5 12.5L6 17l9.5-9.5M11 15.5l1.5 1.5L22 7.5"/>'),
     menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     exams: svg('<path d="M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3"/>'),
     chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
@@ -123,7 +127,7 @@
 
   // Yer açmak için: öğrenilen sorunun fotoğrafı ve bir yıldan eski mesajlar silinir.
   const sweep = () => {
-    const limit = (studentId) => iso(addDays(new Date(), -(coachOf(student(studentId)).photoDays ?? 7)));
+    const limit = (studentId) => iso(addDays(new Date(), -(student(studentId).photoDays ?? 7)));
     db.mistakes.filter((m) => m.learned && !m.photoGone && (m.learnedOn || m.history.at(-1).date) <= limit(m.studentId)).forEach((m) => { m.photoGone = true; m.photo = ""; });
     db.messages = db.messages.filter((m) => m.at > addDays(new Date(), -365).getTime());
   };
@@ -147,6 +151,7 @@
     solve: null,
     examStudent: "",
     talkWith: null,
+    allExams: false,
     fresh: "",
   };
 
@@ -194,11 +199,13 @@
   const branchOf = (studentId) => student(studentId).branch;
   const examNet = (e) => e.results.reduce((s, r) => s + net(r.d, r.y, branchOf(e.studentId)), 0);
 
+  const readUntil = (reader, studentId) => {
+    const seen = db.reads[reader] ?? 0;
+    return typeof seen === "object" ? seen[studentId] ?? 0 : seen;
+  };
   const unread = (studentId) => {
     const me = session.userId;
-    const seen = db.reads[me] ?? 0;
-    const readUntil = typeof seen === "object" ? seen[studentId] ?? 0 : seen;
-    return talkOf(studentId).filter((m) => m.from !== me && m.at > readUntil).length;
+    return talkOf(studentId).filter((m) => m.from !== me && m.at > readUntil(me, studentId)).length;
   };
   const markRead = (studentId) => {
     const me = session.userId;
@@ -236,7 +243,7 @@
   const accountForm = (role, who) => {
     const isStudent = role === "student";
     const title = who ? esc(who.name) : isStudent ? "Öğrenci ekle" : "Öğretmen ekle";
-    openDialog(title, who ? "" : `Hesabı sen açarsın, ${isStudent ? "öğrenci" : "öğretmen"} bununla girer`, `
+    openDialog(title, "", `
     <label class="field"><span>Ad soyad</span><input name="name" ${who ? "" : 'id="new-name"'} value="${esc(who?.name)}" required maxlength="80" autocomplete="off"></label>
     ${isStudent ? "" : `<label class="field"><span>Unvan</span><input name="title" value="${esc(who?.title)}" placeholder="Matematik öğretmeni" maxlength="60" autocomplete="off"></label>`}
     ${isStudent && !who ? `<fieldset><legend>Sınav</legend><div class="choices">
@@ -257,11 +264,15 @@
   const showCredentials = (who, password) => openDialog(esc(who.name), "Bu bilgileri kendisine ilet. Şifre bir daha gösterilmez.", `
     <dl class="login-info"><div><dt>Kullanıcı adı</dt><dd>${esc(who.username)}</dd></div><div><dt>Şifre</dt><dd>${esc(password)}</dd></div></dl>
     <div class="actions"><button class="btn primary" data-act="copy-login" data-text="${esc(`Kullanıcı adı: ${who.username}\nŞifre: ${password}`)}">Kopyala</button></div>`);
-  const accountsPage = () => `
-    <div class="tools"><button class="btn primary" data-act="new-account" data-role="student">Öğrenci ekle</button><button class="btn" data-act="new-account" data-role="coach">Öğretmen ekle</button></div>
-    <div class="rows panel accounts">${[...db.coaches, ...db.students].map((x) => `<button data-act="account" data-id="${x.id}">
-      <span class="what"><span class="name">${esc(x.name)}</span><span class="sub">${esc(x.username)}</span></span>
-      <span class="value muted">${x.coachId ? `${BRANCHES[x.branch]}${db.coaches.length > 1 ? `<span class="sub">${esc(coachOf(x).name)}</span>` : ""}` : x.manager ? "Yönetici" : "Öğretmen"}</span></button>`).join("")}</div>`;
+  const accountsPage = () => {
+    const group = (title, role, people, value) => `<section><h2 class="group">${title}<button class="btn" data-act="new-account" data-role="${role}">${role === "student" ? "Öğrenci" : "Öğretmen"} ekle</button></h2>
+      <div class="rows panel accounts">${people.map((x) => `<button data-act="account" data-id="${x.id}">
+        <span class="what"><span class="name">${esc(x.name)}</span><span class="sub">${esc(x.username)}</span></span>
+        <span class="value muted">${value(x)}</span></button>`).join("") || '<p class="muted">Henüz kimse yok.</p>'}</div></section>`;
+    return `<div class="halves">
+      ${group("Öğretmenler", "coach", db.coaches, (x) => (x.manager ? "Yönetici" : ""))}
+      ${group("Öğrenciler", "student", db.students, (x) => `${BRANCHES[x.branch]}${db.coaches.length > 1 ? `<span class="sub">${esc(coachOf(x).name)}</span>` : ""}`)}</div>`;
+  };
 
   const SAMPLES = [["c1", "Öğretmen"], ["s1", "Ayşe, YKS"], ["s2", "Can, LGS"], ["s3", "Zeynep, YKS"]];
   const loginPage = () => `
@@ -289,39 +300,30 @@
     const user = person(session.userId);
     // Müfredat yüzdesi yalnız ilerleme sayfasında, logodaki kırmızı dairede durur.
     const curriculum = (s) => { const { pct } = REPORT.curriculum(db, s); return `<div class="pct">müfredat<span class="disc" style="--p:${pct}"><b>%${pct}</b></span></div>`; };
-    if (at === "students") {
-      const entered = myStudents().filter((s) => ["sent", "open", "off"].includes(dayState(s.id, todayIso()))).length;
-      return { title: "Öğrenciler", sub: `Bugün ${entered}/${myStudents().length} öğrenci girdi` };
-    }
+    if (at === "students") return { title: "Öğrenciler" };
     if (at === "student") { const s = student(args[0]); return { back: ["#/students", "Öğrenciler"], title: s.name, sub: about(s), disc: args[1] === "progress" ? curriculum(s) : "" }; }
     if (at === "report") {
       const [id, kind, start] = args;
       return { back: ["#/reports", "Özetler"], title: student(id).name, sub: `${kind === "week" ? "Haftalık özet" : "Aylık özet"}, ${REPORT.label(kind, start)}` };
     }
     if (at === "today") return { title: "Günlük giriş" };
-    if (at === "mistakes") {
-      const n = dueOf(user.id).length;
-      return { title: "Yanlışlarım", sub: n ? `Bugün ${n} soru tekrar edilecek` : "Bugün tekrar yok" };
-    }
+    if (at === "mistakes") return { title: "Yanlışlarım" };
     if (at === "solve") {
       const { list, answers, title } = ui.solve;
       return { back: ["#/mistakes", "Yanlışlarım"], title, sub: `${answers.length}/${list.length} soru çözüldü` };
     }
     if (at === "progress") return { title: "İlerlemem", disc: curriculum(user) };
-    if (at === "reports") {
-      const ready = reportRows(ui.reportKind).filter((x) => x.over && !x.sent).length;
-      return { title: "Özetler", sub: ready ? `${ready} özet notunu bekliyor` : "Bekleyen özet yok" };
-    }
-    if (at === "exams" && !isCoach()) {
-      const last = db.exams.filter((e) => e.studentId === user.id && e.results).sort((a, b) => b.date.localeCompare(a.date))[0];
-      return { title: "Sınavlarım", sub: last ? `${last.name}: ${num(examNet(last))} net` : "Henüz sonuç yok" };
-    }
-    if (at === "exams") { const empty = db.exams.filter((e) => !e.results && e.date <= todayIso()).length; return { title: "Sınavlar", sub: empty ? `${empty} sınavın sonucu girilmedi` : "" }; }
+    if (at === "reports") return { title: "Özetler" };
+    if (at === "exams") return { title: "Sınavlar" };
     if (at === "topics") return { title: "Konular" };
-    if (at === "accounts") return { title: "Hesaplar", sub: `${db.coaches.length} öğretmen, ${db.students.length} öğrenci` };
-    if (at === "profile") return { title: user.name, sub: isCoach() ? user.title : about(user) };
-    return { title: "Sohbet", sub: isCoach() ? "" : coachOf(user).name };
+    if (at === "accounts") return { title: "Hesaplar" };
+    if (at === "profile") return { title: "Ayarlar" };
+    if (!isCoach()) return { title: coachOf(user).name, face: coachOf(user) };
+    const other = student(ui.talkWith);
+    return other ? { back: ["#/chat", "Sohbet"], title: other.name, face: other } : { title: "Sohbet" };
   };
+
+  const avatar = (who) => `<span class="avatar" aria-hidden="true">${esc(who.name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("tr-TR"))}</span>`;
 
   const shell = () => {
     const { name: at, args } = route();
@@ -339,13 +341,13 @@
         <nav class="side" id="side" aria-label="Menü">
           <div class="side-top">${home}<button class="icon" data-act="menu-close" aria-label="Menüyü kapat">${ICONS.close}</button></div>
           ${menu().map(([id, label]) => `<a href="#/${id}" ${current(id)}>${ICONS[id]}${label}${badge(id)}</a>`).join("")}
-          <a class="last" href="#/profile" ${current("profile")}>${esc(user.name)}</a>
+          <a class="last" href="#/profile" ${current("profile")} aria-label="Ayarlar, ${esc(user.name)}"><span class="who">${esc(user.name)}</span>${ICONS.settings}</a>
         </nav>
         <main class="page ${talking ? "has-talk" : ""}">
           <header class="head">
             <button class="icon menu" data-act="menu-open" aria-label="Menü" aria-controls="side">${ICONS.menu}${badge("chat")}</button>
             ${head.back ? `<a class="icon back-link" href="${head.back[0]}" aria-label="${head.back[1]} sayfasına dön">${ICONS.left}</a>` : home}
-            <div class="title"><h1>${esc(head.title)}</h1>${head.sub ? `<p>${esc(head.sub)}</p>` : ""}</div>
+            ${head.face ? avatar(head.face) : ""}<div class="title"><h1>${esc(head.title)}</h1>${head.sub ? `<p>${esc(head.sub)}</p>` : ""}</div>
             ${head.disc || ""}
           </header>
           ${page}
@@ -401,7 +403,7 @@
     <section>
       <div class="tools find"><input type="search" id="find" placeholder="Öğrenci ara" aria-label="Öğrenci ara" autocomplete="off">
         <select id="find-branch" data-change="find" aria-label="Alan">${options([["", "Bütün alanlar"], ...branches.map((b) => [b, BRANCHES[b]])])}</select>
-        ${isManager() ? '<button class="btn" data-act="new-account" data-role="student">Öğrenci ekle</button>' : ""}</div>
+        ${isManager() ? '<a class="btn to-accounts" href="#/accounts" title="Hesaplar sayfasını açar">' + ICONS.accounts + 'Öğrenci ekle</a>' : ""}</div>
       <div class="panel"><table class="students">
       <thead><tr><th>Öğrenci</th><th>Bu hafta</th><th class="extra">Soru</th><th class="extra">Doğruluk</th><th class="extra">Emin ama yanlış</th><th>Müfredat</th></tr></thead>
       <tbody>${list.map(({ s, why }) => {
@@ -1022,29 +1024,34 @@
   };
 
   const examsPage = () => {
+    const one = isCoach() ? ui.examStudent : session.userId;
     const list = db.exams
-      .filter((e) => (isCoach() ? (ui.examStudent ? e.studentId === ui.examStudent : student(e.studentId).coachId === session.userId) : e.studentId === session.userId))
+      .filter((e) => (one ? e.studentId === one : student(e.studentId).coachId === session.userId))
       .sort((a, b) => b.date.localeCompare(a.date));
-    const value = (e) => {
-      if (e.results) return `<b>${num(examNet(e))}</b> net${examDiff(e) ? `<span class="sub">${examDiff(e)}</span>` : ""}`;
-      if (e.date > todayIso()) return `<span class="muted">${daysLeft(e)}</span>`;
-      return isCoach() ? '<span class="muted">sonuç girilmedi</span>' : '<span class="cta">Sonucu gir</span>';
+    const when = (e) => `${day(parseIso(e.date), "long")}${e.date > todayIso() ? `, ${daysLeft(e)}` : ""}`;
+    const score = (e) => (e.results ? `<b>${num(examNet(e))}</b> net` : e.date > todayIso() ? "" : '<span class="muted">girilmedi</span>');
+    // Tek öğrencide her sınav bir kart; koçun genel sayfasında aynı sınav bütün öğrencileriyle tek kart.
+    const single = ([e]) => `<button class="panel exam-card" data-act="open-exam" data-id="${e.id}"><span class="name">${esc(e.name)}</span><span class="sub">${when(e)}</span>
+      ${e.results ? `<span class="net"><b>${num(examNet(e))}</b> net</span>${examDiff(e) ? `<span class="sub">${examDiff(e)}</span>` : ""}` : e.date <= todayIso() && !isCoach() ? '<span class="cta">Sonucu gir</span>' : ""}</button>`;
+    const together = (all) => {
+      const rows = all.map((e) => `<button data-act="open-exam" data-id="${e.id}"><span class="what">${esc(student(e.studentId).name)}</span><span class="value">${score(e)}</span></button>`);
+      return `<section class="panel exam-card"><span class="name">${esc(all[0].name)}</span><span class="sub">${when(all[0])}</span>
+        <div class="rows">${rows.slice(0, 5).join("")}</div>${rows.length > 5 ? `<details><summary>${rows.length - 5} öğrenci daha</summary><div class="rows">${rows.slice(5).join("")}</div></details>` : ""}</section>`;
     };
-    const dateBox = (e) => `<span class="date"><b>${parseIso(e.date).getDate()}</b>${parseIso(e.date).toLocaleDateString("tr-TR", { month: "short" })}</span>`;
-    const row = (e, named) => `<button data-act="open-exam" data-id="${e.id}">${named ? "" : dateBox(e)}<span class="what"><span class="name">${esc(named ? student(e.studentId).name : e.name)}</span></span><span class="value">${value(e)}</span></button>`;
-    // Birden çok öğrenciye verilen sınav tek satırdır, açılınca öğrenciler görünür.
-    const grouped = () => {
-      const same = (e) => [e.name, e.kind, e.date].join("|");
-      return `<div class="panel lessons periods">${[...new Set(list.map(same))].map((key) => {
-        const all = list.filter((e) => same(e) === key);
-        const done = all.filter((e) => e.results).length;
-        return `<details><summary>${dateBox(all[0])}<span class="name">${esc(all[0].name)}</span><span class="state">${all[0].date > todayIso() ? daysLeft(all[0]) : `${done}/${all.length} sonuç`}</span></summary><div class="rows">${all.map((e) => row(e, true)).join("")}</div></details>`;
-      }).join("") || '<p class="muted">Sınav yok.</p>'}</div>`;
-    };
+    const same = (e) => [e.name, e.kind, e.date].join("|");
+    const exams = one ? list.map((e) => [e]) : [...new Set(list.map(same))].map((key) => list.filter((e) => same(e) === key).sort((a, b) => Boolean(a.results) - Boolean(b.results)));
+    const coming = exams.filter(([e]) => e.date > todayIso()).reverse();
+    const waiting = exams.filter((all) => all[0].date <= todayIso() && all.some((e) => !e.results));
+    const done = exams.filter((all) => all.every((e) => e.results));
+    const group = (title, items) => (items.length ? `<h2 class="group">${title}</h2><div class="exam-cards ${one ? "small" : ""}">${items.map(one ? single : together).join("")}</div>` : "");
     return `
       ${isCoach() ? `<div class="tools"><select data-change="exam-student" aria-label="Öğrenci">${options([["", "Tüm öğrenciler"], ...myStudents().map((s) => [s.id, s.name])], ui.examStudent)}</select><button class="btn primary" data-act="assign-exam">Sınav ata</button></div>` : '<div class="tools"><button class="btn primary" data-act="own-exam">Deneme ekle</button></div>'}
-      ${isCoach() && !ui.examStudent ? "" : netChart(isCoach() ? ui.examStudent : session.userId)}
-      ${isCoach() && !ui.examStudent ? grouped() : `<div class="rows panel">${list.map((e) => row(e)).join("") || '<p class="muted">Sınav yok.</p>'}</div>`}`;
+      ${group("Sonuç bekleyenler", waiting)}
+      ${group("Yaklaşanlar", coming)}
+      ${one ? netChart(one) : ""}
+      ${group("Sonuçlananlar", ui.allExams ? done : done.slice(0, 6))}
+      ${done.length > 6 && !ui.allExams ? `<button class="btn" data-act="all-exams">Eskileri de göster (${done.length - 6})</button>` : ""}
+      ${exams.length ? "" : '<p class="muted">Sınav yok.</p>'}`;
   };
 
   const openExam = (id) => {
@@ -1154,32 +1161,35 @@
     openDialog(CARD_NAME[type], "", rows.length ? picker(rows) : '<p class="muted">Henüz kayıt yok.</p>');
   };
 
+  const clockOf = (at) => at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const isToday = (at) => at.toDateString() === new Date().toDateString();
   const chatPage = () => {
     const withId = isCoach() ? ui.talkWith : session.userId;
-    const people = isCoach() ? `<div class="people">${myStudents().map((s) => {
-      const last = talkOf(s.id).at(-1);
-      const isNew = s.id !== withId && unread(s.id);
-      return `<button class="${isNew ? "new" : ""}" data-act="talk" data-id="${s.id}" aria-pressed="${s.id === withId}"><span class="name">${esc(s.name)}</span><span class="sub">${last?.card ? CARD_NAME[last.card.type] : esc(last?.text || "")}</span></button>`;
-    }).join("")}</div>` : "";
+    if (withId) markRead(withId);
+    const people = isCoach() ? `<div class="people">${myStudents().map((s) => ({ s, last: talkOf(s.id).at(-1), fresh: unread(s.id) })).sort((a, b) => (b.last?.at || 0) - (a.last?.at || 0)).map(({ s, last, fresh }) => {
+      const at = last && new Date(last.at);
+      return `<button class="${fresh ? "new" : ""}" data-act="talk" data-id="${s.id}" aria-pressed="${s.id === withId}">${avatar(s)}
+        <span class="name">${esc(s.name)}</span><time>${at ? (isToday(at) ? clockOf(at) : day(at)) : ""}</time>
+        <span class="sub">${last?.card ? CARD_NAME[last.card.type] : esc(last?.text || "")}</span>${fresh ? `<span class="badge" aria-label="${fresh} yeni mesaj">${fresh}</span>` : ""}</button>`;
+    }).join("") || '<p class="muted">Sana bağlı öğrenci yok.</p>'}</div>` : "";
     if (!withId) return `${people}<div class="talk none"></div>`;
 
-    markRead(withId);
     const me = session.userId;
+    const seen = readUntil(isCoach() ? withId : student(withId).coachId, withId);
     let lastDay = "";
     const lines = talkOf(withId).map((m) => {
       const at = new Date(m.at);
-      const label = at.toDateString() === new Date().toDateString() ? "Bugün" : `${day(at, "long")} ${at.toLocaleDateString("tr-TR", { weekday: "long" })}`;
-      const when = label === lastDay ? "" : `<p class="when">${label}</p>`;
+      const label = isToday(at) ? "Bugün" : `${day(at, "long")} ${at.toLocaleDateString("tr-TR", { weekday: "long" })}`;
+      const when = label === lastDay ? "" : `<p class="when"><span>${label}</span></p>`;
       lastDay = label;
-      const time = `<time>${at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${m.auto && isCoach() ? ", otomatik" : ""}</time>`;
-      const mine = m.from === me ? "mine" : "";
-      return `${when}${m.card ? `<div class="sent-card ${mine}">${chatCard(withId, m.card)}${time}</div>` : `<div class="said ${mine}">${esc(m.text)}${time}</div>`}`;
+      const mine = m.from === me;
+      const tick = !mine ? "" : m.at <= seen ? `<span class="tick-mark read" role="img" aria-label="okundu">${ICONS.checks}</span>` : `<span class="tick-mark" role="img" aria-label="gönderildi">${ICONS.check}</span>`;
+      return `${when}<div class="said ${mine ? "mine" : ""} ${m.card ? "sent-card" : ""}">${m.card ? chatCard(withId, m.card) : esc(m.text)}<time>${clockOf(at)}${m.auto && isCoach() ? ", otomatik" : ""}${tick}</time></div>`;
     }).join("");
     return `${people}
       <section class="talk" aria-label="Mesajlar">
-        ${isCoach() ? `<div class="week back"><button class="icon" data-act="talk-close" aria-label="Öğrenci listesine dön">${ICONS.left}</button>${esc(student(withId).name)}</div>` : ""}
         <div class="log">${lines}</div>
-        <form data-form="message" data-id="${withId}"><button type="button" class="btn attach" data-act="attach" aria-label="Sohbete ekle">${ICONS.plus}</button><input name="text" aria-label="Mesaj" placeholder="Mesaj" autocomplete="off" maxlength="2000"><button class="btn primary">Gönder</button></form>
+        <form data-form="message" data-id="${withId}"><div class="write"><button type="button" class="attach" data-act="attach" aria-label="Sohbete ekle">${ICONS.plus}</button><input name="text" aria-label="Mesaj" placeholder="Mesaj yaz" autocomplete="off" maxlength="2000"></div><button class="round" aria-label="Gönder">${ICONS.send}</button></form>
       </section>`;
   };
 
@@ -1206,15 +1216,23 @@
 
   // ---------- Profil ----------
 
-  const profilePage = () => `<div class="settings panel">
-      ${isCoach() ? `<label class="field"><span>Öğrenilen sorunun fotoğrafı silinsin</span><select data-change="photo-days">${options([[7, "1 hafta sonra"], [0, "Hemen"]], person(session.userId).photoDays ?? 7)}</select></label>` : ""}
-      <div><button class="btn" data-act="logout">Çıkış yap</button></div>
+  const profilePage = () => {
+    const me = person(session.userId);
+    return `<div class="settings panel">
+      <div><p class="name">${esc(me.name)}</p><p class="muted">${esc(me.username)}</p></div>
+      ${isCoach() ? "" : `<label class="field"><span>Öğrendiğim sorunun fotoğrafı silinsin</span><select data-change="photo-days">${options([[7, "1 hafta sonra"], [0, "Hemen"]], me.photoDays ?? 7)}</select></label>`}
+      <button class="btn danger" data-act="logout">Çıkış yap</button>
       <button class="link" data-act="reset">Örnek verileri sıfırla</button>
     </div>`;
+  };
 
   // ---------- Çizim ----------
 
   const render = () => {
+    if (session && isCoach()) {
+      const { name, args } = route();
+      ui.talkWith = name === "chat" && myStudents().some((s) => s.id === args[0]) ? args[0] : null;
+    }
     $("#app").innerHTML = session ? shell() : loginPage();
     const log = $(".log");
     if (log) log.scrollTop = log.scrollHeight;
@@ -1374,13 +1392,13 @@
       ui.day = (parseIso(date).getDay() + 6) % 7;
       location.hash = isCoach() ? `#/student/${id}/days` : "#/today";
     },
-    talk: (el) => { ui.talkWith = el.dataset.id; render(); },
+    talk: (el) => { location.hash = `#/chat/${el.dataset.id}`; },
     go: (el) => { location.hash = `#/${el.dataset.to}`; },
     "open-student": (el) => { location.hash = `#/student/${el.dataset.id}/days`; },
-    "talk-to": (el) => { ui.talkWith = el.dataset.id || null; location.hash = "#/chat"; },
+    "all-exams": () => { ui.allExams = true; render(); },
+    "talk-to": (el) => { location.hash = `#/chat/${el.dataset.id}`; },
     remind: (el) => remindForm(el.dataset.id),
     auto: autoForm,
-    "talk-close": () => { ui.talkWith = null; render(); },
     undo: () => {
       $("#toast").classList.remove("show");
       const run = undo;
