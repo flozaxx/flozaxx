@@ -133,7 +133,7 @@
 
   // Yer açmak için: öğrenilen sorunun fotoğrafı ve bir yıldan eski mesajlar silinir.
   const sweep = () => {
-    const limit = (studentId) => iso(addDays(new Date(), -(student(studentId).photoDays ?? 7)));
+    const limit = (studentId) => iso(addDays(new Date(), -(student(studentId)?.photoDays ?? 7)));
     db.mistakes.filter((m) => m.learned && !m.photoGone && (m.learnedOn || m.history.at(-1).date) <= limit(m.studentId)).forEach((m) => { m.photoGone = true; m.photo = ""; });
     if (!SERVER) db.messages = db.messages.filter((m) => m.at > addDays(new Date(), -365).getTime());
   };
@@ -276,6 +276,8 @@
   };
   const movePicker = (title, sub, rows, back) => openDialog(title, sub, `${picker(rows)}<p class="error" role="alert"></p>
     <div class="actions"><button type="button" class="btn" data-act="account" data-id="${back}">Geri</button></div>`);
+  const askFirst = (title, sub, yes, yesAttrs, noAttrs) => openDialog(title, sub, `
+    <div class="actions"><button type="button" class="btn" ${noAttrs}>Vazgeç</button><button type="button" class="btn danger" ${yesAttrs}>${yes}</button></div>`);
   const showCredentials = (who, password) => openDialog(esc(who.name), "Bu bilgileri kendisine ilet. Şifre bir daha gösterilmez.", `
     <dl class="login-info"><div><dt>Kullanıcı adı</dt><dd>${esc(who.username)}</dd></div><div><dt>Şifre</dt><dd>${esc(password)}</dd></div></dl>
     <div class="actions"><button class="btn primary" data-act="copy-login" data-text="${esc(`Kullanıcı adı: ${who.username}\nŞifre: ${password}`)}">Kopyala</button></div>`);
@@ -586,13 +588,20 @@
 
   const sheet = $("#sheet");
   let typed = false;
+  // Tarayıcı en son açılanı en üste koyar; pencere açılınca bildirim yeniden öne alınır.
+  const raiseToast = () => {
+    const box = $("#toast");
+    if (!box.showPopover) return;
+    if (box.matches(":popover-open")) box.hidePopover();
+    box.showPopover();
+  };
   const openDialog = (title, sub, body, form, id = "", subject = "") => {
     const top = `<div class="dialog-top"><div><h2>${title}</h2>${sub ? `<span class="sub">${sub}</span>` : ""}</div><button type="button" class="icon" data-act="close" aria-label="Kapat">${ICONS.close}</button></div>`;
     sheet.innerHTML = form ? `<form data-form="${form}" data-id="${id}" novalidate>${top}${body}</form>` : `<div class="body">${top}${body}</div>`;
     sheet.setAttribute("aria-label", title);
     sheet.className = subject ? "toned" : "";
     sheet.style.cssText = subject ? tone(subject) : "";
-    if (!sheet.open) sheet.showModal();
+    if (!sheet.open) { sheet.showModal(); raiseToast(); }
     sheet.scrollTop = 0;
     typed = false;
     updateSum();
@@ -1050,7 +1059,7 @@
   const examsPage = () => {
     const one = isCoach() ? ui.examStudent : session.userId;
     const list = db.exams
-      .filter((e) => (one ? e.studentId === one : student(e.studentId).coachId === session.userId))
+      .filter((e) => (one ? e.studentId === one : student(e.studentId)?.coachId === session.userId))
       .sort((a, b) => b.date.localeCompare(a.date));
     const when = (e) => `${day(parseIso(e.date), "long")}${e.date > todayIso() ? `, ${daysLeft(e)}` : ""}`;
     const score = (e) => (e.results ? `<b>${num(examNet(e))}</b> net` : e.date > todayIso() ? "" : '<span class="muted">girilmedi</span>');
@@ -1270,8 +1279,9 @@
     undo = onUndo || null;
     box.innerHTML = `<span>${esc(text)}</span>${undo ? '<button data-act="undo">Geri al</button>' : ""}`;
     box.classList.add("show");
+    raiseToast();
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => box.classList.remove("show"), undo ? 6000 : 3000);
+    toastTimer = setTimeout(() => box.classList.remove("show"), undo || text.length > 60 ? 6000 : 3000);
   };
 
   // ---------- Eylemler ----------
@@ -1279,8 +1289,7 @@
   const actions = {
     reopen: () => location.reload(),
     close: () => sheet.close(),
-    "ask-logout": () => openDialog("Çıkış yapmak istediğine emin misin?", SERVER?.pending() ? "Son yazdıkların daha kaydedilmedi, çıkarsan kaybolur." : "", `
-      <div class="actions"><button class="btn" data-act="close">Vazgeç</button><button class="btn danger" data-act="logout">Çıkış yap</button></div>`),
+    "ask-logout": () => askFirst("Çıkış yapmak istediğine emin misin?", SERVER?.pending() ? "Son yazdıkların daha kaydedilmedi, çıkarsan kaybolur." : "", "Çıkış yap", 'data-act="logout"', 'data-act="close"'),
     logout: () => {
       if (sheet.open) sheet.close();
       session = null;
@@ -1288,8 +1297,9 @@
       history.replaceState(null, "", location.pathname);
       render();
     },
-    reset: () => {
-      if (!confirm("Yaptığın değişiklikler silinsin, örnek veriler geri gelsin mi?")) return;
+    reset: () => askFirst("Örnek veriler geri gelsin mi?", "Yaptığın değişiklikler silinir.", "Sıfırla", 'data-act="reset-now"', 'data-act="close"'),
+    "reset-now": () => {
+      sheet.close();
       db = {};
       applyTopics();
       db = window.KP_SEED.build(new Date());
@@ -1311,13 +1321,19 @@
       const s = student(el.dataset.id);
       movePicker(`${esc(s.name)} hangi öğretmene geçsin?`, "Kayıtları yeni öğretmenine geçer, eski yazışma geçmez.", db.coaches.filter((c) => c.id !== s.coachId).map((c) => [`data-act="move-student" data-id="${s.id}" data-coach="${c.id}" data-back="${s.coachId}"`, esc(c.name), esc(c.title)]), s.coachId);
     },
-    "move-student": async (el) => {
+    "move-student": (el) => {
       const { id, coach, back } = el.dataset;
       const s = student(id);
+      const before = s.coachId;
+      s.coachId = coach;
       if (SERVER) {
-        if (!await sendAccount({ id, role: "student", name: s.name, username: s.username, grade: s.grade, branch: s.branch, coach }, el)) return;
         render();
-      } else { s.coachId = coach; commit(); }
+        sendBehind({ id, role: "student", name: s.name, username: s.username, grade: s.grade, branch: s.branch, coach }, `${s.name} taşınamadı`, () => {
+          s.coachId = before;
+          if (sheet.open && $(".own-students", sheet) && !typed) accountForm("coach", person(back));
+        });
+      } else commit();
+      if (ui.talkWith === id) ui.talkWith = null;
       if (ui.examStudent === id) ui.examStudent = "";
       accountForm("coach", person(back));
       toast(`${s.name} artık ${person(coach).name} öğrencisi`);
@@ -1326,14 +1342,31 @@
     "sample-login": (el) => signIn(el.dataset.id),
     account: ({ dataset: { id } }) => accountForm(student(id) ? "student" : "coach", person(id)),
     "copy-login": async (el) => { await navigator.clipboard.writeText(el.dataset.text); sheet.close(); toast("Kopyalandı"); },
-    "delete-account": async (el) => {
+    "delete-account": (el) => {
       const { id } = el.dataset;
       const { name } = person(id);
       const count = db.students.filter((s) => s.coachId === id).length;
       if (count) { showError(`${count} öğrencisi var. Önce onları başka öğretmene ver.`); return; }
-      if (!confirm(`${name} ${student(id) ? "ve bütün kayıtları " : ""}silinsin mi? Geri alınamaz.`)) return;
+      askFirst(`${esc(name)} silinsin mi?`, `${student(id) ? "Bütün kayıtları da silinir. " : ""}Bu işlem geri alınamaz.`, "Sil", `data-act="delete-account-now" data-id="${id}"`, `data-act="account" data-id="${id}"`);
+    },
+    "delete-account-now": (el) => {
+      const { id } = el.dataset;
+      const { name } = person(id);
+      const leave = () => {
+        if (ui.talkWith === id) ui.talkWith = null;
+        if (ui.examStudent === id) ui.examStudent = "";
+        sheet.close();
+        if (route().name !== "accounts") history.replaceState(null, "", "#/students");
+      };
       if (SERVER) {
-        if (await sendAccount({ action: "delete", id }, el)) { sheet.close(); render(); toast(`${name} silindi`); }
+        // Yalnız kişi listeden kalkar. Kayıtları burada silinseydi, hesap silinemediğinde de sunucudan silinirlerdi.
+        const list = student(id) ? db.students : db.coaches;
+        const at = list.findIndex((p) => p.id === id);
+        const [gone] = list.splice(at, 1);
+        leave();
+        render();
+        toast(`${name} silindi`);
+        sendBehind({ action: "delete", id }, `${name} silinemedi`, () => list.splice(at, 0, gone));
         return;
       }
       db.students = db.students.filter((s) => s.id !== id);
@@ -1342,10 +1375,7 @@
       ["entries", "exams", "reports", "mistakes", "messages"].forEach((key) => { db[key] = db[key].filter((x) => x.studentId !== id); });
       Object.keys(db.days).filter((k) => k.startsWith(`${id}|`)).forEach((k) => { delete db.days[k]; });
       delete db.finished[id];
-      if (ui.talkWith === id) ui.talkWith = null;
-      if (ui.examStudent === id) ui.examStudent = "";
-      sheet.close();
-      if (route().name !== "accounts") history.replaceState(null, "", "#/students");
+      leave();
       commit();
       toast(`${name} silindi`);
     },
@@ -1472,9 +1502,17 @@
   };
 
   const sendAccount = async (account, button) => {
+    const label = button.textContent;
     button.disabled = true;
-    try { await SERVER.account(account); return true; } catch (error) { showError(error.message); return false; } finally { button.disabled = false; }
+    button.textContent = "Kaydediliyor";
+    try { return await SERVER.account(account); } catch (error) { showError(error.message); return null; } finally { button.disabled = false; button.textContent = label; }
   };
+  // Ekran beklemeden değişir; sunucu kabul etmezse eski haline döner.
+  const sendBehind = (account, failure, revert) => SERVER.account(account).catch((error) => {
+    revert();
+    if (canRedraw()) render();
+    toast(`${failure}. ${error.message}`);
+  });
 
   const changes = {
     "photo-days": (el) => { person(session.userId).photoDays = Number(el.value); sweep(); commit(); toast("Kaydedildi"); },
@@ -1530,26 +1568,23 @@
       const f = form.elements;
       const { id, role } = form.dataset;
       if (isTaken(f.username.value, id)) { showError("Bu kullanıcı adı alınmış.", f.username); return; }
+      const lgs = f.exam?.value === "lgs";
+      let answer = null;
       if (SERVER) {
-        const lgs = f.exam?.value === "lgs";
-        const who = { id, role, name: f.name.value.trim(), username: f.username.value, title: f.title?.value.trim(), coach: role === "student" ? f.coach?.value || person(id)?.coachId || session.userId : null, grade: lgs ? "8. sınıf" : "", branch: lgs ? "lgs" : f.branch?.value };
-        const password = f.password.value;
-        if (!await sendAccount({ ...who, id: id || undefined, password: password || undefined }, $(".primary", form))) return;
-        if (password && id === session.userId) { showOwnCredentials(who.username, password); return; }
-        sheet.close();
-        render();
-        if (password) showCredentials(who, password); else toast("Kaydedildi");
-        return;
+        answer = await sendAccount({
+          id: id || undefined, role, name: f.name.value.trim(), username: f.username.value, title: f.title?.value.trim(), password: f.password.value || undefined,
+          coach: role === "student" ? f.coach?.value || person(id)?.coachId || session.userId : null, grade: lgs ? "8. sınıf" : "", branch: lgs ? "lgs" : f.branch?.value,
+        }, $(".primary", form));
+        if (!answer) return;
       }
-      const who = person(id) || { id: crypto.randomUUID() };
+      const who = person(id) || { id: answer?.id || crypto.randomUUID() };
       Object.assign(who, { name: f.name.value.trim(), username: f.username.value });
-      if (f.password.value) who.password = f.password.value;
+      if (f.password.value && !SERVER) who.password = f.password.value;
       if (role === "coach") who.title = f.title.value.trim();
       else who.coachId = f.coach?.value || who.coachId || session.userId;
       if (!id) {
         if (role === "coach") db.coaches.push(who);
         else {
-          const lgs = f.exam.value === "lgs";
           db.students.push(Object.assign(who, { grade: lgs ? "8. sınıf" : "", branch: lgs ? "lgs" : f.branch.value }));
           db.finished[who.id] = {};
         }
@@ -1557,9 +1592,9 @@
       if (ui.talkWith === id) ui.talkWith = null;
       if (ui.examStudent === id) ui.examStudent = "";
       const { password } = f;
-      if (password.value && id === session.userId) { save(); showOwnCredentials(who.username, password.value); return; }
+      if (password.value && id === session.userId) { if (!SERVER) save(); showOwnCredentials(who.username, password.value); return; }
       sheet.close();
-      commit();
+      if (SERVER) render(); else commit();
       if (password.value) showCredentials(who, password.value); else toast("Kaydedildi");
     },
     topic: (form) => {

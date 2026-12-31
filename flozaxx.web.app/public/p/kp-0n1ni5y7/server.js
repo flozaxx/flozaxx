@@ -222,9 +222,14 @@ window.KP_SERVER = (() => {
     } finally { writing = false; }
   };
   const pending = () => writing || Boolean(retry);
+  let calling = 0;
+  let line = Promise.resolve();
 
+  const mine = (db) => db.students.filter((s) => s.coachId === me).map((s) => s.id).sort().join();
+  let loadedFor = "";
   const adopt = ({ db, seen }) => {
     current = db;
+    loadedFor = mine(db);
     saved = rowsOf(db);
     lastSeen = seen;
     return db;
@@ -232,18 +237,17 @@ window.KP_SERVER = (() => {
 
   let refreshing = false;
   const refresh = async () => {
-    if (refreshing || pending() || !me) return;
+    if (refreshing || pending() || calling || !me) return;
     refreshing = true;
     const before = edits;
     const since = iso(addDays(new Date(), -RECENT_DAYS));
     try {
       let fresh = await load(since);
       // Öğretmene yeni öğrenci geçtiyse onun eski kayıtları da gerekir.
-      const mine = (db) => db.students.filter((s) => s.coachId === me).map((s) => s.id).sort().join();
-      const whole = fresh.seen !== lastSeen && mine(fresh.db) !== mine(current);
+      const whole = fresh.seen !== lastSeen && mine(fresh.db) !== loadedFor;
       if (whole) fresh = await load();
       // Okurken yeni bir değişiklik yapıldıysa sunucudan gelen eski kalır, atılır.
-      if (!me || edits !== before || pending() || fresh.seen === lastSeen) return;
+      if (!me || edits !== before || pending() || calling || fresh.seen === lastSeen) return;
       if (![...fresh.db.coaches, ...fresh.db.students].some((p) => p.id === me)) { hooks.closed?.(); return; }
       if (!whole) fresh.db.entries.unshift(...current.entries.filter((e) => e.date < since));
       if (!whole) fresh.db.days = { ...Object.fromEntries(Object.entries(current.days).filter(([key]) => key.split("|")[1] < since)), ...fresh.db.days };
@@ -289,17 +293,26 @@ window.KP_SERVER = (() => {
   };
 
   // Hesap açma ve şifre değiştirme sunucuda yapılır; bkz. supabase/functions/hesap.
-  const account = async (body) => {
+  const askServer = async (body) => {
     const { data, error } = await api.functions.invoke("hesap", { body });
-    if (!error) {
-      while (refreshing) await new Promise((next) => setTimeout(next, 100));
-      lastSeen = "";
-      await refresh();
-      return data;
-    }
-    if (error.context?.status === 401) hooks.closed?.();
+    if (!error) return data;
+    if (error.context?.status === 401 && me) hooks.closed?.();
     const answer = await error.context?.json?.().catch(() => null);
     throw new Error(answer?.error || "Bağlantı kurulamadı. Yeniden dene.");
+  };
+  // İstekler sırayla gider: öğrencisi taşınıp hemen silinen öğretmen gibi işler birbirine bağlıdır.
+  const account = (body) => {
+    calling++;
+    edits++;
+    const answer = line.then(() => askServer(body));
+    line = answer.catch(() => {}).then(async () => {
+      calling--;
+      while (refreshing) await new Promise((next) => setTimeout(next, 100));
+      lastSeen = "";
+      // Kendi şifresini değiştirenin oturumu kapanmıştır, okuyacak bir şey kalmaz.
+      if (body.id !== me || !body.password) refresh();
+    });
+    return answer;
   };
 
   // Şifresi değiştirilen ya da silinen kişinin oturumu yenilenemez; açık ekran da kapanır.
@@ -308,10 +321,11 @@ window.KP_SERVER = (() => {
   setInterval(() => { if (!document.hidden) refresh(); }, 180000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.addEventListener("online", () => { if (retry) push(); else refresh(); });
-  window.addEventListener("beforeunload", (event) => { if (pending()) event.preventDefault(); });
+  window.addEventListener("beforeunload", (event) => { if (pending() || calling) event.preventDefault(); });
 
   return {
-    resume, signIn, signOut, account, pending,
+    resume, signIn, signOut, account,
+    pending: () => pending() || calling > 0,
     on: (more) => { hooks = more; },
     save: () => { edits++; push(); },
     topics: (list_subject, list, old_name = null, new_name = null) => { topicCalls.push({ list_subject, list, old_name, new_name }); },
