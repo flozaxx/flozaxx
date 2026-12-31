@@ -237,12 +237,16 @@ window.KP_SERVER = (() => {
     const before = edits;
     const since = iso(addDays(new Date(), -RECENT_DAYS));
     try {
-      const fresh = await load(since);
+      let fresh = await load(since);
+      // Öğretmene yeni öğrenci geçtiyse onun eski kayıtları da gerekir.
+      const mine = (db) => db.students.filter((s) => s.coachId === me).map((s) => s.id).sort().join();
+      const whole = fresh.seen !== lastSeen && mine(fresh.db) !== mine(current);
+      if (whole) fresh = await load();
       // Okurken yeni bir değişiklik yapıldıysa sunucudan gelen eski kalır, atılır.
       if (!me || edits !== before || pending() || fresh.seen === lastSeen) return;
       if (![...fresh.db.coaches, ...fresh.db.students].some((p) => p.id === me)) { hooks.closed?.(); return; }
-      fresh.db.entries.unshift(...current.entries.filter((e) => e.date < since));
-      fresh.db.days = { ...Object.fromEntries(Object.entries(current.days).filter(([key]) => key.split("|")[1] < since)), ...fresh.db.days };
+      if (!whole) fresh.db.entries.unshift(...current.entries.filter((e) => e.date < since));
+      if (!whole) fresh.db.days = { ...Object.fromEntries(Object.entries(current.days).filter(([key]) => key.split("|")[1] < since)), ...fresh.db.days };
       hooks.fresh?.(adopt(fresh));
     } catch (error) {
       if (!error.offline) throw error;

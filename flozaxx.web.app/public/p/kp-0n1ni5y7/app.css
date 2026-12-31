@@ -587,3 +587,8 @@ dialog { --pad: 16px; }
 .exam-card details .rows { margin: 0; }
 .exam-card summary { min-height: 44px; display: flex; align-items: center; border-top: 1px solid var(--rule); color: var(--navy); cursor: pointer; }
 .opening { display: grid; gap: 12px; justify-items: center; align-content: center; min-height: 100dvh; padding: 16px; text-align: center; }
+.own-students { padding-top: 16px; border-top: 1px solid var(--rule); }
+.own-students h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 4px; font-size: 16px; }
+.own-students > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.own-students > div + div { border-top: 1px solid var(--rule); }
+.own-students .sub { display: block; }

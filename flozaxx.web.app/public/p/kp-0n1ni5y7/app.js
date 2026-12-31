@@ -246,7 +246,7 @@
     const [a, b, c] = crypto.getRandomValues(new Uint32Array(3));
     return `${words[a % words.length]}-${words[(a + 1 + (b % (words.length - 1))) % words.length]}-${100 + (c % 900)}`;
   };
-  const accountForm = (role, who) => {
+  const accountForm = (role, who, coachId = session.userId) => {
     const isStudent = role === "student";
     const title = who ? esc(who.name) : isStudent ? "Öğrenci ekle" : "Öğretmen ekle";
     openDialog(title, "", `
@@ -259,14 +259,23 @@
     <fieldset id="branch"><legend>Alan</legend><div class="choices">
       ${[["sayisal", "Sayısal"], ["esit", "Eşit ağırlık"], ["sozel", "Sözel"], ["dil", "Dil"]].map(([v, l], i) => `<label><input type="radio" name="branch" value="${v}" ${i ? "" : "checked"}>${l}</label>`).join("")}
     </div></fieldset>` : ""}
-    ${isStudent && db.coaches.length > 1 ? `<label class="field"><span>Öğretmeni</span><select name="coach">${options(db.coaches.map((c) => [c.id, c.name]), who?.coachId || session.userId)}</select></label>` : ""}
+    ${isStudent && db.coaches.length > 1 ? `<label class="field"><span>Öğretmeni</span><select name="coach">${options(db.coaches.map((c) => [c.id, c.name]), who?.coachId || coachId)}</select></label>` : ""}
     <label class="field"><span>Kullanıcı adı</span><input name="username" value="${esc(who?.username)}" required pattern="${USERNAME}" title="En az 3 karakter: küçük harf, rakam, nokta. Türkçe harf olmaz." autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="field"><span>${who ? "Yeni şifre" : "Şifre"}</span><input name="password" value="${who ? "" : suggestPassword()}" ${who ? 'placeholder="Boş bırakırsan değişmez"' : "required"} pattern="${PASSWORD}" title="En az 8 karakter yaz." autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     ${who ? '<button type="button" class="link suggest" data-act="suggest-password">Şifre öner</button>' : ""}
+    ${who && !isStudent ? coachStudents(who) : ""}
     <p class="error" role="alert"></p>
     <div class="actions">${who && who.id !== session.userId ? `<button type="button" class="link" data-act="delete-account" data-id="${who.id}">Sil</button>` : ""}<button class="btn primary">${who ? "Kaydet" : "Hesabı aç"}</button></div>`, "account", who?.id);
     $("form", sheet).dataset.role = role;
   };
+  // Her öğrencinin bir öğretmeni olur; çıkarılan öğrenci bu yüzden başka öğretmene geçer, hesabı silinmez.
+  const coachStudents = (coach) => {
+    const mine = db.students.filter((s) => s.coachId === coach.id);
+    return `<section class="own-students"><h3>Öğrencileri<button type="button" class="btn" data-act="give-student" data-coach="${coach.id}">Öğrenci ekle</button></h3>
+      ${mine.map((s) => `<div><span>${esc(s.name)}<span class="sub">${BRANCHES[s.branch]}</span></span>${db.coaches.length > 1 ? `<button type="button" class="link" data-act="take-student" data-id="${s.id}" aria-label="${esc(s.name)}, çıkar">Çıkar</button>` : ""}</div>`).join("") || '<p class="muted">Henüz öğrencisi yok.</p>'}</section>`;
+  };
+  const movePicker = (title, sub, rows, back) => openDialog(title, sub, `${picker(rows)}<p class="error" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-act="account" data-id="${back}">Geri</button></div>`);
   const showCredentials = (who, password) => openDialog(esc(who.name), "Bu bilgileri kendisine ilet. Şifre bir daha gösterilmez.", `
     <dl class="login-info"><div><dt>Kullanıcı adı</dt><dd>${esc(who.username)}</dd></div><div><dt>Şifre</dt><dd>${esc(password)}</dd></div></dl>
     <div class="actions"><button class="btn primary" data-act="copy-login" data-text="${esc(`Kullanıcı adı: ${who.username}\nŞifre: ${password}`)}">Kopyala</button></div>`);
@@ -576,6 +585,7 @@
   // ---------- Pencere ----------
 
   const sheet = $("#sheet");
+  let typed = false;
   const openDialog = (title, sub, body, form, id = "", subject = "") => {
     const top = `<div class="dialog-top"><div><h2>${title}</h2>${sub ? `<span class="sub">${sub}</span>` : ""}</div><button type="button" class="icon" data-act="close" aria-label="Kapat">${ICONS.close}</button></div>`;
     sheet.innerHTML = form ? `<form data-form="${form}" data-id="${id}" novalidate>${top}${body}</form>` : `<div class="body">${top}${body}</div>`;
@@ -584,6 +594,7 @@
     sheet.style.cssText = subject ? tone(subject) : "";
     if (!sheet.open) sheet.showModal();
     sheet.scrollTop = 0;
+    typed = false;
     updateSum();
   };
 
@@ -1286,8 +1297,32 @@
       commit();
       toast("Örnek veriler geri geldi");
     },
-    "new-account": (el) => accountForm(el.dataset.role),
-    "suggest-password": () => { $("[name=password]", sheet).value = suggestPassword(); },
+    "new-account": (el) => accountForm(el.dataset.role, null, el.dataset.coach),
+    "give-student": (el) => {
+      if (typed) { showError("Önce yaptığın değişikliği kaydet."); return; }
+      const { coach } = el.dataset;
+      movePicker("Öğrenci ekle", esc(person(coach).name), [
+        [`data-act="new-account" data-role="student" data-coach="${coach}"`, "Yeni öğrenci hesabı aç"],
+        ...db.students.filter((s) => s.coachId !== coach).map((s) => [`data-act="move-student" data-id="${s.id}" data-coach="${coach}" data-back="${coach}"`, esc(s.name), `Şu anki öğretmeni: ${esc(coachOf(s).name)}`]),
+      ], coach);
+    },
+    "take-student": (el) => {
+      if (typed) { showError("Önce yaptığın değişikliği kaydet."); return; }
+      const s = student(el.dataset.id);
+      movePicker(`${esc(s.name)} hangi öğretmene geçsin?`, "Kayıtları yeni öğretmenine geçer, eski yazışma geçmez.", db.coaches.filter((c) => c.id !== s.coachId).map((c) => [`data-act="move-student" data-id="${s.id}" data-coach="${c.id}" data-back="${s.coachId}"`, esc(c.name), esc(c.title)]), s.coachId);
+    },
+    "move-student": async (el) => {
+      const { id, coach, back } = el.dataset;
+      const s = student(id);
+      if (SERVER) {
+        if (!await sendAccount({ id, role: "student", name: s.name, username: s.username, grade: s.grade, branch: s.branch, coach }, el)) return;
+        render();
+      } else { s.coachId = coach; commit(); }
+      if (ui.examStudent === id) ui.examStudent = "";
+      accountForm("coach", person(back));
+      toast(`${s.name} artık ${person(coach).name} öğrencisi`);
+    },
+    "suggest-password": () => { $("[name=password]", sheet).value = suggestPassword(); typed = true; },
     "sample-login": (el) => signIn(el.dataset.id),
     account: ({ dataset: { id } }) => accountForm(student(id) ? "student" : "coach", person(id)),
     "copy-login": async (el) => { await navigator.clipboard.writeText(el.dataset.text); sheet.close(); toast("Kopyalandı"); },
@@ -1688,7 +1723,6 @@
   // İçeride başlayıp dışarıda biten metin seçimi de tarayıcıda dışarı tıklama sayılır.
   let pressedOutside = false;
   sheet.addEventListener("pointerdown", (event) => { pressedOutside = event.target === sheet; });
-  let typed = false;
   sheet.addEventListener("input", () => { typed = true; });
   sheet.addEventListener("close", () => { typed = false; });
   // Telefonun geri tuşu ve Esc.
