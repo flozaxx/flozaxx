@@ -1683,8 +1683,18 @@
     },
   };
 
+  // Yazılanlar ya da bir kez gösterilen şifre, dışarı dokununca kaybolmasın; bu pencereler çarpıyla kapanır.
+  const keepsOpen = () => Boolean($("form, .login-info", sheet));
+  // İçeride başlayıp dışarıda biten metin seçimi de tarayıcıda dışarı tıklama sayılır.
+  let pressedOutside = false;
+  sheet.addEventListener("pointerdown", (event) => { pressedOutside = event.target === sheet; });
+  let typed = false;
+  sheet.addEventListener("input", () => { typed = true; });
+  sheet.addEventListener("close", () => { typed = false; });
+  // Telefonun geri tuşu ve Esc.
+  sheet.addEventListener("cancel", (event) => { if (typed && $("form", sheet)) event.preventDefault(); });
   document.addEventListener("click", (event) => {
-    if (event.target === sheet) { sheet.close(); return; }
+    if (event.target === sheet) { if (pressedOutside && !keepsOpen()) sheet.close(); return; }
     // Açık sayfanın adresine dokununca sayfa yenilenmez, menü elle kapanır.
     if (event.target.closest(".side a")) $(".shell").classList.remove("menu-open");
     const el = event.target.closest("[data-act]");
