@@ -6,6 +6,8 @@
   const { iso, mondayOf, addDays } = window.KP_SEED;
   const CURRICULUM = window.KP_CURRICULUM;
   const REPORT = window.KP_REPORT;
+  // Yalnız gerçek sürümde (giris.html) vardır; taslak veriyi tarayıcıda tutar.
+  const SERVER = window.KP_SERVER;
   const { date: parseIso, noCounts, add, right, wrong, total, flat, percent, num, net } = REPORT;
 
   const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -79,7 +81,7 @@
   const read = (store, key) => {
     try { return JSON.parse(store.getItem(key)); } catch { return null; }
   };
-  const save = () => localStorage.setItem(DB_KEY, JSON.stringify(db));
+  const save = () => (SERVER ? SERVER.save() : localStorage.setItem(DB_KEY, JSON.stringify(db)));
 
   const todayIso = () => iso(new Date());
   const todayIdx = () => (new Date().getDay() + 6) % 7;
@@ -102,8 +104,12 @@
     return data;
   };
 
-  let db = read(localStorage, DB_KEY);
-  db = db && db.version >= 3 ? moveToThisWeek(window.KP_SEED.upgrade(db)) : window.KP_SEED.build(new Date());
+  const openDraft = () => {
+    const stored = read(localStorage, DB_KEY);
+    return stored?.version >= 3 ? moveToThisWeek(window.KP_SEED.upgrade(stored)) : window.KP_SEED.build(new Date());
+  };
+  const nobody = () => ({ coaches: [], students: [], topics: {}, entries: [], days: {}, finished: {}, exams: [], reports: [], mistakes: [], messages: [], reads: {} });
+  let db = SERVER ? nobody() : openDraft();
   // Gönderilmiş özetin sayıları dondurulur; sonradan yapılan düzeltme belgeyi değiştirmez.
   const student = (id) => db.students.find((s) => s.id === id);
   const coachOf = (s) => db.coaches.find((c) => c.id === s.coachId);
@@ -115,7 +121,7 @@
   const BASE_TOPICS = Object.assign({}, ...Object.values(CURRICULUM));
   const applyTopics = () => Object.values(CURRICULUM).forEach((subjects) => Object.keys(subjects).forEach((x) => { subjects[x] = db.topics?.[x] || BASE_TOPICS[x]; }));
   const topicsOf = (subject) => db.topics?.[subject] || BASE_TOPICS[subject];
-  const setTopics = (subject, list) => { db.topics = { ...db.topics, [subject]: list }; applyTopics(); };
+  const setTopics = (subject, list, from, to) => { db.topics = { ...db.topics, [subject]: list }; applyTopics(); SERVER?.topics(subject, list, from, to); };
   const renameTopic = (subject, from, to) => {
     [...db.entries, ...db.mistakes].filter((x) => x.subject === subject && x.topic === from).forEach((x) => { x.topic = to; });
     Object.values(db.finished).filter((done) => done[`${subject}|${from}`]).forEach((done) => {
@@ -129,12 +135,12 @@
   const sweep = () => {
     const limit = (studentId) => iso(addDays(new Date(), -(student(studentId).photoDays ?? 7)));
     db.mistakes.filter((m) => m.learned && !m.photoGone && (m.learnedOn || m.history.at(-1).date) <= limit(m.studentId)).forEach((m) => { m.photoGone = true; m.photo = ""; });
-    db.messages = db.messages.filter((m) => m.at > addDays(new Date(), -365).getTime());
+    if (!SERVER) db.messages = db.messages.filter((m) => m.at > addDays(new Date(), -365).getTime());
   };
   sweep();
-  save();
+  if (!SERVER) save();
 
-  let session = read(sessionStorage, SESSION_KEY) || read(localStorage, SESSION_KEY);
+  let session = SERVER ? null : read(sessionStorage, SESSION_KEY) || read(localStorage, SESSION_KEY);
   if (session && !person(session.userId)) session = null;
 
   const ui = {
@@ -159,7 +165,6 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const int = (v) => Math.max(0, parseInt(v, 10) || 0);
   const day = (date, month = "short") => date.toLocaleDateString("tr-TR", { day: "numeric", month });
   const options = (list, selected) => list.map(([v, label]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? "selected" : ""}>${esc(label)}</option>`).join("");
@@ -170,7 +175,7 @@
   // Öğrenci başka öğretmene geçince eski öğretmenle yazışması yeni öğretmene görünmez.
   const talkOf = (studentId) => db.messages.filter((m) => m.studentId === studentId && m.coachId === student(studentId).coachId);
   const post = (studentId, text, more) => {
-    const sent = { id: uid("m"), studentId, coachId: student(studentId).coachId, from: session.userId, text, at: Date.now(), ...more };
+    const sent = { id: crypto.randomUUID(), studentId, coachId: student(studentId).coachId, from: session.userId, text, at: Date.now(), ...more };
     db.messages.push(sent);
     return sent;
   };
@@ -214,7 +219,8 @@
       const before = db.reads[me] ?? 0;
       db.reads[me] = Object.fromEntries(db.students.map((s) => [s.id, before]));
     }
-    db.reads[me][studentId] = Date.now();
+    // Telefonun saati geriyse de son mesaj okunmuş sayılır.
+    db.reads[me][studentId] = Math.max(Date.now(), talkOf(studentId).at(-1).at);
     save();
   };
 
@@ -282,13 +288,12 @@
           <label class="field"><span>Kullanıcı adı</span><input name="username" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
           <label class="field"><span>Şifre</span><input type="password" name="password" required autocomplete="current-password"></label>
           <button class="btn primary">Gir</button>
-          <div class="quick"><p class="sub">Taslak için örnek hesaplar</p>${SAMPLES.filter(([id]) => person(id)).map(([id, label]) => `<button type="button" class="btn" data-act="sample-login" data-id="${id}">${label}</button>`).join("")}</div>
+          ${SERVER ? '<p class="error" role="alert"></p>' : `<div class="quick"><p class="sub">Taslak için örnek hesaplar</p>${SAMPLES.filter(([id]) => person(id)).map(([id, label]) => `<button type="button" class="btn" data-act="sample-login" data-id="${id}">${label}</button>`).join("")}</div>`}
         </form>
       </main>`;
   const signIn = (id) => {
     session = { role: student(id) ? "student" : "coach", userId: id };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    if (!SERVER) [sessionStorage, localStorage].forEach((store) => store.setItem(SESSION_KEY, JSON.stringify(session)));
     Object.assign(ui, { week: 0, day: todayIdx(), talkWith: null, examStudent: "" });
     history.replaceState(null, "", `#/${NAV[session.role][0][0]}`);
     render();
@@ -358,7 +363,7 @@
   // ---------- Öğrenciler ----------
 
   const waitingToday = () => myStudents().filter((s) => !dayState(s.id, todayIso()));
-  const remindedToday = () => db.reminded?.[todayIso()] || [];
+  const remindedToday = () => (SERVER ? myStudents().filter((s) => talkOf(s.id).some((m) => m.from === s.coachId && m.text && iso(new Date(m.at)) === todayIso())).map((s) => s.id) : db.reminded?.[todayIso()] || []);
   const daysAgo = (n) => iso(addDays(parseIso(todayIso()), -n));
   const sureWrong = (s) => {
     const { d, y } = REPORT.gather(db, s, daysAgo(6), todayIso()).all[3];
@@ -1123,6 +1128,7 @@
       return wrap(esc(m.subject), `data-act="open-mistake" data-id="${m.id}"`, `${photoTag(m, 'alt="Soru fotoğrafı"')}<span class="topic">${esc(m.topic)}</span><span class="meta">${esc(m.reason)}</span>`, tone(m.subject));
     }
     const e = db.exams.find((x) => x.id === card.id);
+    if (!e) return wrap("Sınav", "disabled", '<span class="meta">Bu sınav silindi</span>');
     const attrs = `data-act="open-exam" data-id="${e.id}"`;
     const title = `<span class="topic">${esc(e.name)}</span><span class="meta">${dayTitle(e.date)}</span>`;
     if (card.type === "result") {
@@ -1222,7 +1228,7 @@
       <div><p class="name">${esc(me.name)}</p><p class="muted">${esc(me.username)}</p></div>
       ${isCoach() ? "" : `<label class="field"><span>Öğrendiğim sorunun fotoğrafı silinsin</span><select data-change="photo-days">${options([[7, "1 hafta sonra"], [0, "Hemen"]], me.photoDays ?? 7)}</select></label>`}
       <button class="btn danger" data-act="logout">Çıkış yap</button>
-      <button class="link" data-act="reset">Örnek verileri sıfırla</button>
+      ${SERVER ? "" : '<button class="link" data-act="reset">Örnek verileri sıfırla</button>'}
     </div>`;
   };
 
@@ -1238,6 +1244,17 @@
     if (log) log.scrollTop = log.scrollHeight;
   };
   const commit = () => { save(); render(); };
+  const adopt = (fresh) => {
+    db = fresh;
+    db.reports.forEach(freeze);
+    applyTopics();
+  };
+  // Mesaj yazılırken sayfa baştan çizilirse klavye kapanır; yalnız mesajlar yenilenir.
+  const redrawTalk = () => {
+    const next = Object.assign(document.createElement("div"), { innerHTML: chatPage() });
+    [".log", ".people"].forEach((part) => { if ($(part)) $(part).innerHTML = $(part, next).innerHTML; });
+    $(".log").scrollTop = $(".log").scrollHeight;
+  };
 
   let undo = null;
   let toastTimer = 0;
@@ -1253,11 +1270,12 @@
   // ---------- Eylemler ----------
 
   const actions = {
+    reopen: () => location.reload(),
     close: () => sheet.close(),
     logout: () => {
+      if (SERVER?.pending() && !confirm("Son yazdıkların daha kaydedilmedi. Yine de çıkılsın mı?")) return;
       session = null;
-      sessionStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem(SESSION_KEY);
+      if (SERVER) { SERVER.signOut(); adopt(nobody()); } else [sessionStorage, localStorage].forEach((store) => store.removeItem(SESSION_KEY));
       history.replaceState(null, "", location.pathname);
       render();
     },
@@ -1278,12 +1296,16 @@
     "sample-login": (el) => signIn(el.dataset.id),
     account: ({ dataset: { id } }) => accountForm(student(id) ? "student" : "coach", person(id)),
     "copy-login": async (el) => { await navigator.clipboard.writeText(el.dataset.text); sheet.close(); toast("Kopyalandı"); },
-    "delete-account": (el) => {
+    "delete-account": async (el) => {
       const { id } = el.dataset;
       const { name } = person(id);
       const count = db.students.filter((s) => s.coachId === id).length;
       if (count) { showError(`${count} öğrencisi var. Önce onları başka öğretmene ver.`); return; }
       if (!confirm(`${name} ${student(id) ? "ve bütün kayıtları " : ""}silinsin mi? Geri alınamaz.`)) return;
+      if (SERVER) {
+        if (await sendAccount({ action: "delete", id }, el)) { sheet.close(); render(); toast(`${name} silindi`); }
+        return;
+      }
       db.students = db.students.filter((s) => s.id !== id);
       db.coaches = db.coaches.filter((c) => c.id !== id);
       db.messages = db.messages.filter((m) => m.coachId !== id);
@@ -1419,6 +1441,11 @@
     return draft;
   };
 
+  const sendAccount = async (account, button) => {
+    button.disabled = true;
+    try { await SERVER.account(account); return true; } catch (error) { showError(error.message); return false; } finally { button.disabled = false; }
+  };
+
   const changes = {
     "photo-days": (el) => { person(session.userId).photoDays = Number(el.value); sweep(); commit(); toast("Kaydedildi"); },
     "topic-group": (el) => { ui.topicGroup = el.value; render(); },
@@ -1450,17 +1477,40 @@
   };
 
   const forms = {
-    login: (form) => {
+    login: async (form) => {
       const f = form.elements;
+      if (SERVER) {
+        const button = $(".primary", form);
+        button.disabled = true;
+        try {
+          const opened = await SERVER.signIn(toUsername(f.username.value), f.password.value);
+          if (!opened) { showError("Bu hesap kapatılmış.", f.username); return; }
+          adopt(opened.db);
+          signIn(opened.userId);
+        } catch (error) {
+          showError(error.offline ? "Bağlantı kurulamadı. İnternetini kontrol et." : "Kullanıcı adı ya da şifre yanlış.", f.password);
+        } finally { button.disabled = false; }
+        return;
+      }
       const found = [...db.coaches, ...db.students].find((x) => x.username === toUsername(f.username.value) && x.password === f.password.value);
       if (!found) { showError("Kullanıcı adı ya da şifre yanlış.", f.password); return; }
       signIn(found.id);
     },
-    account: (form) => {
+    account: async (form) => {
       const f = form.elements;
       const { id, role } = form.dataset;
       if (isTaken(f.username.value, id)) { showError("Bu kullanıcı adı alınmış.", f.username); return; }
-      const who = person(id) || { id: uid(role === "coach" ? "c" : "s") };
+      if (SERVER) {
+        const lgs = f.exam?.value === "lgs";
+        const who = { id, role, name: f.name.value.trim(), username: f.username.value, title: f.title?.value.trim(), coach: role === "student" ? f.coach?.value || person(id)?.coachId || session.userId : null, grade: lgs ? "8. sınıf" : "", branch: lgs ? "lgs" : f.branch?.value };
+        const password = f.password.value;
+        if (!await sendAccount({ ...who, id: id || undefined, password: password || undefined }, $(".primary", form))) return;
+        sheet.close();
+        render();
+        if (password) showCredentials(who, password); else toast("Kaydedildi");
+        return;
+      }
+      const who = person(id) || { id: crypto.randomUUID() };
       Object.assign(who, { name: f.name.value.trim(), username: f.username.value });
       if (f.password.value) who.password = f.password.value;
       if (role === "coach") who.title = f.title.value.trim();
@@ -1488,8 +1538,9 @@
       const same = (a, b) => a.toLocaleLowerCase("tr") === b.toLocaleLowerCase("tr");
       if (rest.some((t) => same(t, name))) { showError("Bu konu listede var.", form.elements.name); return; }
       rest.splice(rest.indexOf(form.elements.after.value) + 1, 0, name);
-      setTopics(subject, rest);
-      if (old && old !== name) renameTopic(subject, old, name);
+      const renamed = old && old !== name;
+      setTopics(subject, rest, ...(renamed ? [old, name] : []));
+      if (renamed) renameTopic(subject, old, name);
       sheet.close();
       commit();
       toast(old ? "Konu kaydedildi" : "Konu eklendi");
@@ -1511,7 +1562,7 @@
         entry = entriesOf(me, date).find((e) => e.subject === subject && e.topic === topic);
         // Aynı gün aynı konu yeniden eklenirse sayılar üstüne toplanır.
         if (entry) add(entry.counts, counts);
-        else { entry = { id: uid("n"), studentId: me, date, subject, topic, counts }; db.entries.push(entry); }
+        else { entry = { id: crypto.randomUUID(), studentId: me, date, subject, topic, counts }; db.entries.push(entry); }
         if (db.days[key]?.status === "off") delete db.days[key];
       }
       const was = isFinished(me, entry.subject, entry.topic);
@@ -1527,7 +1578,7 @@
       const f = form.elements;
       if (!ui.photo) { showError("Önce sorunun fotoğrafını ekle.", form.querySelector("[type=file]")); return; }
       const every = Number(f.every.value);
-      const m = { id: uid("q"), studentId: session.userId, date: todayIso(), subject: f.subject.value, topic: f.topic.value, level: Number(f.level.value), reason: f.reason.value, answer: f.answer.value, every, photo: ui.photo, history: [], due: iso(addDays(new Date(), every)), learned: false };
+      const m = { id: crypto.randomUUID(), studentId: session.userId, date: todayIso(), subject: f.subject.value, topic: f.topic.value, level: Number(f.level.value), reason: f.reason.value, answer: f.answer.value, every, photo: ui.photo, history: [], due: iso(addDays(new Date(), every)), learned: false };
       db.mistakes.push(m);
       try { save(); } catch {
         db.mistakes.pop();
@@ -1581,7 +1632,7 @@
     "own-exam": (form) => {
       const f = form.elements;
       // Sonuç girilmeden kapatılan deneme kaydedilmez.
-      ui.newExam = { id: uid("e"), studentId: session.userId, name: f.name.value.trim(), kind: f.kind.value, date: f.date.value, results: null, counts: null };
+      ui.newExam = { id: crypto.randomUUID(), studentId: session.userId, name: f.name.value.trim(), kind: f.kind.value, date: f.date.value, results: null, counts: null };
       if (ui.newExam.name) openExam(ui.newExam.id);
     },
     "assign-exam": (form) => {
@@ -1589,7 +1640,7 @@
       const ids = [...form.querySelectorAll("[name=students]:checked")].map((i) => i.value);
       if (!ids.length) { showError("En az bir öğrenci seç.", form.querySelector("[name=students]")); return; }
       ids.forEach((studentId) => {
-        const exam = { id: uid("e"), studentId, name: f.name.value.trim(), kind: f.kind.value, date: f.date.value, results: null, counts: null };
+        const exam = { id: crypto.randomUUID(), studentId, name: f.name.value.trim(), kind: f.kind.value, date: f.date.value, results: null, counts: null };
         db.exams.push(exam);
         postCard(studentId, { type: "exam", id: exam.id });
       });
@@ -1670,6 +1721,31 @@
     render();
     window.scrollTo(0, 0);
   });
+  const startServer = async () => {
+    let offline = false;
+    SERVER.on({
+      fresh: (next) => {
+        adopt(next);
+        if (canRedraw()) render();
+        else if (!sheet.open && $(".talk form")) redrawTalk();
+      },
+      offline: () => { if (!offline) toast("İnternet yok. Bağlanınca kendiliğinden kaydedilecek."); offline = true; },
+      saved: () => { if (offline) toast("Kaydedildi"); offline = false; },
+      refused: () => toast("Son değişiklik kaydedilemedi, güncel hali yükleniyor"),
+      closed: () => actions.logout(),
+    });
+    $("#app").innerHTML = '<p class="opening" role="status">Açılıyor</p>';
+    try {
+      const opened = await SERVER.resume();
+      if (opened) { adopt(opened.db); session = { role: student(opened.userId) ? "student" : "coach", userId: opened.userId }; sweep(); save(); }
+      render();
+    } catch (error) {
+      if (!error.offline) console.error(error);
+      $("#app").innerHTML = '<div class="opening"><p>Bağlantı kurulamadı. İnternetini kontrol et.</p><button class="btn primary" data-act="reopen">Yeniden dene</button></div>';
+    }
+  };
+  if (SERVER) { startServer(); return; }
+
   // Öğrenci ve öğretmen iki ayrı sekmede açıkken değişiklik diğerine de düşer.
   window.addEventListener("storage", (event) => {
     if (event.key !== DB_KEY || !event.newValue || sheet.open) return;

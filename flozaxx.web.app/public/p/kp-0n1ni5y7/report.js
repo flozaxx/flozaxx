@@ -242,6 +242,8 @@ window.KP_REPORT = (() => {
 
   const picture = async (src) => {
     const img = new Image();
+    // Compat: başka adresten gelen fotoğraf yoksa tuvali kilitler, PDF çıkmaz.
+    img.crossOrigin = "anonymous";
     img.src = src;
     await img.decode();
     const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));

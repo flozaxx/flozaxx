@@ -585,3 +585,4 @@ dialog { --pad: 16px; }
 .exam-card:has(.rows) { padding-bottom: 4px; }
 .exam-card details .rows { margin: 0; }
 .exam-card summary { min-height: 44px; display: flex; align-items: center; border-top: 1px solid var(--rule); color: var(--navy); cursor: pointer; }
+.opening { display: grid; gap: 12px; justify-items: center; align-content: center; min-height: 100dvh; padding: 16px; text-align: center; }
